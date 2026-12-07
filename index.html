@@ -97,7 +97,7 @@
         <h3 class="text-lg font-bold text-stone-900">進入後台管理模式</h3>
         <button onclick="toggleAdminModal(false)" class="text-stone-400 hover:text-stone-700 text-xl">&times;</button>
       </div>
-      <p class="text-sm text-stone-500 mb-4">後台可維護各階段項目、新增素材圖檔連結、設定原始雲端表單網址、修改前台登入密碼與串接 Google Apps Script (GAS) 資料庫。</p>
+      <p class="text-sm text-stone-500 mb-4">後台可維護各階段項目、新增素材圖檔連結、設定原始雲端表單網址、修改後台管理密碼與串接 Google Apps Script (GAS) 資料庫。</p>
       <div class="space-y-3">
         <div>
           <label class="block text-sm font-medium text-stone-700 mb-1">後台管理員密碼</label>
@@ -112,48 +112,8 @@
     </div>
   </div>
 
-  <!-- ================= LOGIN GATE (前台登入簡易密碼閘門) ================= -->
-  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-brand-50 via-stone-100 to-brand-100">
-    <div class="max-w-md w-full bg-white/95 backdrop-blur rounded-3xl shadow-xl border border-stone-200/80 p-8 animate-fade">
-      <div class="text-center mb-6">
-        <span class="inline-block px-3 py-1 rounded-full bg-brand-100 text-brand-800 text-sm font-semibold tracking-widest mb-3">JS ADWAYS × P-SCAPE</span>
-        <h1 class="font-serif text-2xl font-bold text-stone-900 tracking-tight">屏仕建設｜冉光 PIN LUCE</h1>
-        <p class="text-sm text-stone-500 mt-1.5">廣告上線進度核對與專案管理平台</p>
-      </div>
-
-      <div class="space-y-4">
-        <div>
-          <label class="block text-sm font-semibold text-stone-700 mb-1.5">您的稱呼／單位（將顯示於核對紀錄）</label>
-          <input id="reviewer-name-input" type="text" placeholder="例如：屏仕建設 王小姐 / 傑思 AM" class="w-full px-4 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-brand-600 bg-stone-50/50" />
-        </div>
-        <div>
-          <label class="block text-sm font-semibold text-stone-700 mb-1.5">專案通行密碼</label>
-          <input id="front-pwd-input" type="password" placeholder="請輸入專案密碼" class="w-full px-4 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-brand-600 bg-stone-50/50" onkeydown="if(event.key==='Enter') handleFrontLogin()" />
-        </div>
-        <div id="gas-login-hint" class="hidden text-sm text-stone-500 bg-stone-100 p-2.5 rounded-lg">
-          已連結雲端 GAS 資料庫，登入後將自動同步最新核對狀態。
-        </div>
-        <p id="front-login-err" class="text-sm text-red-600 hidden font-medium">密碼不正確，請重新輸入。</p>
-
-        <button onclick="handleFrontLogin()" class="w-full py-3 rounded-xl bg-stone-900 hover:bg-brand-800 text-white font-medium text-sm transition shadow-md">
-          進入核對平台
-        </button>
-      </div>
-
-      <div class="mt-6 pt-5 border-t border-stone-100 flex items-center justify-between text-sm text-stone-400">
-        <span>前期品牌推廣期：2026/12/18 – 2027/02/14</span>
-        <button onclick="toggleURLGasConfig()" class="text-brand-700 hover:underline">連線設定</button>
-      </div>
-      <div id="login-gas-box" class="hidden mt-3 pt-3 border-t border-stone-100 space-y-2">
-        <label class="block text-sm text-stone-600">Google Apps Script (GAS) 網址（選填，可於後台設定）：</label>
-        <input id="login-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-1.5 text-sm rounded-lg border border-stone-300" />
-        <button onclick="saveGasUrlFromLogin()" class="w-full py-1.5 rounded-lg bg-brand-100 text-brand-900 text-sm font-medium hover:bg-brand-200">儲存連線網址並同步</button>
-      </div>
-    </div>
-  </div>
-
   <!-- ================= MAIN APP SHELL ================= -->
-  <div id="app-shell" class="hidden flex-1 flex flex-col">
+  <div id="app-shell" class="flex-1 flex flex-col">
     <!-- Top Header -->
     <header class="sticky top-0 z-30 glass-header border-b border-stone-200">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -185,9 +145,7 @@
             後台管理
           </button>
 
-          <button onclick="logoutFront()" class="px-2.5 py-1.5 rounded-xl text-stone-400 hover:text-stone-700 text-sm" title="登出">
-            登出
-          </button>
+          <button id="btn-admin-logout" onclick="logoutAdmin()" class="hidden px-2.5 py-1.5 rounded-xl text-stone-500 hover:text-stone-700 text-sm">登出後台</button>
         </div>
       </div>
 
@@ -575,10 +533,6 @@
                 <input id="admin-project-title" type="text" class="w-full px-3.5 py-2 text-sm rounded-xl border border-stone-300" />
               </div>
               <div>
-                <label class="block text-sm font-semibold text-stone-700 mb-1">前台客戶登入密碼</label>
-                <input id="admin-front-pwd" type="text" class="w-full px-3.5 py-2 text-sm rounded-xl border border-stone-300 font-mono" />
-              </div>
-              <div>
                 <label class="block text-sm font-semibold text-stone-700 mb-1">後台管理密碼</label>
                 <input id="admin-back-pwd" type="text" class="w-full px-3.5 py-2 text-sm rounded-xl border border-stone-300 font-mono" />
               </div>
@@ -686,7 +640,6 @@ function getInitialState() {
     settings: {
       projectTitle: '屏仕建設 × 冉光 PIN LUCE｜客戶核對進度管理',
       projectPeriod: '首波品牌期走期：2026/12/18 – 2027/02/14 ｜ 整體媒體規劃：2026.12 – 2027.10',
-      frontPassword: 'jsadways888',
       adminPassword: 'admin888',
       gqSelectedDate: '待確認'
     },
@@ -1222,8 +1175,7 @@ const MASTER_MONTHLY_ROWS = [
 
 // ================= RUNTIME STATE =================
 let appState = loadLocalState();
-let currentUser = sessionStorage.getItem('PIN_LUCE_USER') || '';
-let isFrontAuthed = sessionStorage.getItem('PIN_LUCE_AUTH') === '1';
+let currentUser = sessionStorage.getItem('PIN_LUCE_USER') || '訪客';
 let isAdmin = sessionStorage.getItem('PIN_LUCE_ADMIN') === '1';
 let currentStageFilter = 'all';
 
@@ -1287,54 +1239,12 @@ function getGasUrl() {
   return urlParams.get('gas') || localStorage.getItem(GAS_URL_KEY) || DEFAULT_CLOUD_GAS_URL || '';
 }
 
-function toggleURLGasConfig() {
-  const box = document.getElementById('login-gas-box');
-  box.classList.toggle('hidden');
-  document.getElementById('login-gas-url').value = getGasUrl();
-}
-
-async function saveGasUrlFromLogin() {
-  const val = document.getElementById('login-gas-url').value.trim();
-  localStorage.setItem(GAS_URL_KEY, val);
-  if (val) {
-    await pullFromCloud(true);
-    document.getElementById('gas-login-hint').classList.remove('hidden');
-  }
-  showToast('已更新雲端連線設定');
-}
-
-async function handleFrontLogin() {
-  const pwd = document.getElementById('front-pwd-input').value.trim();
-  const name = document.getElementById('reviewer-name-input').value.trim() || '屏仕／專案團隊';
-
-  if (getGasUrl()) {
-    await pullFromCloud(true);
-  }
-
-  if (pwd === appState.settings.frontPassword || pwd === appState.settings.adminPassword) {
-    currentUser = name;
-    isFrontAuthed = true;
-    sessionStorage.setItem('PIN_LUCE_USER', currentUser);
-    sessionStorage.setItem('PIN_LUCE_AUTH', '1');
-    if (pwd === appState.settings.adminPassword) {
-      isAdmin = true;
-      sessionStorage.setItem('PIN_LUCE_ADMIN', '1');
-    }
-    document.getElementById('front-login-err').classList.add('hidden');
-    enterApp();
-  } else {
-    document.getElementById('front-login-err').classList.remove('hidden');
-  }
-}
-
-function logoutFront() {
-  sessionStorage.removeItem('PIN_LUCE_AUTH');
+function logoutAdmin() {
   sessionStorage.removeItem('PIN_LUCE_ADMIN');
-  isFrontAuthed = false;
   isAdmin = false;
-  document.getElementById('app-shell').classList.add('hidden');
-  document.getElementById('login-screen').classList.remove('hidden');
-  document.getElementById('front-pwd-input').value = '';
+  updateAdminUI();
+  switchTab('overview');
+  showToast('已登出後台管理模式');
 }
 
 function handleAdminButtonClick() {
@@ -1375,6 +1285,7 @@ function updateAdminUI() {
   document.getElementById('admin-badge').classList.toggle('hidden', !isAdmin);
   document.getElementById('tab-admin').classList.toggle('hidden', !isAdmin);
   document.getElementById('btn-admin-toggle').textContent = isAdmin ? '⚙ 後台設定' : '後台管理';
+  document.getElementById('btn-admin-logout').classList.toggle('hidden', !isAdmin);
 }
 
 async function syncWithCloud(manual = false) {
@@ -1419,7 +1330,7 @@ async function pullFromCloud(silent = false) {
     if (data && data.ok && data.state && data.state.confirmations) {
       appState = hydrateStateDefaults(data.state);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-      if (isFrontAuthed) renderAll();
+      renderAll();
       document.getElementById('sync-status-label').textContent = '已同步 GAS 雲端';
       if (!silent) showToast('已從 Google Sheet 載入最新進度！');
     } else if (!silent) {
@@ -1433,7 +1344,6 @@ async function pullFromCloud(silent = false) {
 
 // ================= UI NAVIGATION & RENDERING =================
 function enterApp() {
-  document.getElementById('login-screen').classList.add('hidden');
   document.getElementById('app-shell').classList.remove('hidden');
   document.getElementById('current-user-label').textContent = currentUser;
   document.getElementById('sync-status-label').textContent = getGasUrl() ? 'GAS 雲端連線' : '本機瀏覽器儲存';
@@ -1442,6 +1352,10 @@ function enterApp() {
 }
 
 function switchTab(tab) {
+  if (tab === 'admin' && !isAdmin) {
+    toggleAdminModal(true);
+    return;
+  }
   const views = ['overview', 'schedule', 'creative', 'sem', 'hub', 'admin'];
   views.forEach(v => {
     document.getElementById('view-' + v).classList.toggle('hidden', v !== tab);
@@ -2087,7 +2001,6 @@ function closeImgModal() { document.getElementById('img-modal').classList.add('h
 function renderAdminPanel() {
   document.getElementById('admin-gas-url').value = getGasUrl();
   document.getElementById('admin-project-title').value = appState.settings.projectTitle;
-  document.getElementById('admin-front-pwd').value = appState.settings.frontPassword;
   document.getElementById('admin-back-pwd').value = appState.settings.adminPassword;
 
   document.getElementById('admin-links-editor').innerHTML = appState.resources.map(r => `
@@ -2152,7 +2065,6 @@ async function saveAdminGasConfig(pushNow) {
 
 function saveBasicSettings() {
   appState.settings.projectTitle = document.getElementById('admin-project-title').value.trim() || appState.settings.projectTitle;
-  appState.settings.frontPassword = document.getElementById('admin-front-pwd').value.trim() || 'jsadways888';
   appState.settings.adminPassword = document.getElementById('admin-back-pwd').value.trim() || 'admin888';
   saveLocalState('後台更新專案標題與通行密碼設定');
   renderAll();
@@ -2283,12 +2195,9 @@ function escapeHTML(str) {
 
 // Boot
 window.addEventListener('DOMContentLoaded', async () => {
+  enterApp();
   if (getGasUrl()) {
-    document.getElementById('gas-login-hint').classList.remove('hidden');
     await pullFromCloud(true);
-  }
-  if (isFrontAuthed) {
-    enterApp();
   }
 });
 </script>
