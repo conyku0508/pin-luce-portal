@@ -1,0 +1,2064 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>屏仕建設 × 冉光 PIN LUCE｜專案核對與進度管理平台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'sans-serif'],
+            serif: ['"Noto Serif TC"', 'serif'],
+          },
+          colors: {
+            brand: {
+              50: '#fbf9f5',
+              100: '#f5efe6',
+              200: '#eadcc8',
+              300: '#dcc2a0',
+              400: '#caa274',
+              500: '#b88752',
+              600: '#a36f41',
+              700: '#875736',
+              800: '#6f4831',
+              900: '#5b3c2b',
+              950: '#311e15',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #FAF8F5; color: #1C1917; }
+    .glass-header { background: rgba(250, 248, 245, 0.92); backdrop-filter: blur(10px); }
+    .tab-active { border-bottom: 2.5px solid #875736; color: #5b3c2b; font-weight: 600; background-color: rgba(234, 220, 200, 0.25); }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #d6cfc7; border-radius: 3px; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade { animation: fadeIn 0.22s ease-out; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-brand-200 selection:text-brand-950">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-stone-900 text-stone-50 px-4 py-3 rounded-xl shadow-xl border border-stone-700 text-sm flex items-center gap-3">
+    <span id="toast-icon" class="text-amber-400 font-bold">●</span>
+    <span id="toast-msg">已儲存更新</span>
+  </div>
+
+  <!-- Quick Reference Drawer / Modal (重點資料快速查閱彈窗) -->
+  <div id="ref-modal" class="fixed inset-0 z-50 hidden bg-stone-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-stone-200 animate-fade">
+      <div class="px-6 py-4 border-b border-stone-200 flex items-center justify-between bg-brand-50 rounded-t-2xl">
+        <div>
+          <span class="text-xs font-semibold tracking-wider uppercase text-brand-700">重點資料區輔助說明</span>
+          <h3 id="ref-modal-title" class="text-lg font-bold text-stone-900 mt-0.5">重點說明</h3>
+        </div>
+        <button onclick="closeRefModal()" class="text-stone-400 hover:text-stone-700 text-2xl leading-none px-2">&times;</button>
+      </div>
+      <div id="ref-modal-body" class="p-6 overflow-y-auto custom-scroll text-sm text-stone-700 space-y-4 leading-relaxed"></div>
+      <div class="px-6 py-3 border-t border-stone-100 bg-stone-50 rounded-b-2xl flex justify-between items-center">
+        <button onclick="switchTab('hub'); closeRefModal();" class="text-xs font-medium text-brand-700 hover:text-brand-900 underline">前往完整「重點資料區」總覽 &rarr;</button>
+        <button onclick="closeRefModal()" class="px-4 py-1.5 rounded-lg bg-stone-800 text-white text-xs font-medium hover:bg-stone-700">關閉視窗</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Preview Lightbox -->
+  <div id="img-modal" class="fixed inset-0 z-50 hidden bg-stone-950/80 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeImgModal()">
+    <div class="max-w-4xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+      <div class="px-5 py-3 bg-stone-900 text-white flex justify-between items-center">
+        <span id="img-modal-title" class="text-sm font-medium">素材預覽</span>
+        <button onclick="closeImgModal()" class="text-stone-300 hover:text-white text-xl">&times;</button>
+      </div>
+      <div class="p-4 bg-stone-100 flex justify-center items-center max-h-[78vh] overflow-auto">
+        <img id="img-modal-src" src="" alt="素材預覽" class="max-h-[72vh] object-contain rounded" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Login Modal -->
+  <div id="admin-login-modal" class="fixed inset-0 z-50 hidden bg-stone-950/55 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-stone-200 animate-fade">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-bold text-stone-900">進入後台管理模式</h3>
+        <button onclick="toggleAdminModal(false)" class="text-stone-400 hover:text-stone-700 text-xl">&times;</button>
+      </div>
+      <p class="text-xs text-stone-500 mb-4">後台可維護各階段項目、新增素材圖檔連結、設定原始雲端表單網址、修改前台登入密碼與串接 Google Apps Script (GAS) 資料庫。</p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-stone-700 mb-1">後台管理員密碼（預設：admin888）</label>
+          <input id="admin-pwd-input" type="password" placeholder="請輸入後台管理密碼" class="w-full px-3.5 py-2.5 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-600" onkeydown="if(event.key==='Enter') verifyAdmin()" />
+        </div>
+        <p id="admin-login-err" class="text-xs text-red-600 hidden">管理密碼錯誤，請重新確認。</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="toggleAdminModal(false)" class="px-4 py-2 rounded-xl border border-stone-300 text-xs font-medium text-stone-600 hover:bg-stone-50">取消</button>
+          <button onclick="verifyAdmin()" class="px-4 py-2 rounded-xl bg-brand-700 text-white text-xs font-medium hover:bg-brand-800">登入後台</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= LOGIN GATE (前台登入簡易密碼閘門) ================= -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-brand-50 via-stone-100 to-brand-100">
+    <div class="max-w-md w-full bg-white/95 backdrop-blur rounded-3xl shadow-xl border border-stone-200/80 p-8 animate-fade">
+      <div class="text-center mb-6">
+        <span class="inline-block px-3 py-1 rounded-full bg-brand-100 text-brand-800 text-xs font-semibold tracking-widest mb-3">JS ADWAYS × P-SCAPE</span>
+        <h1 class="font-serif text-2xl font-bold text-stone-900 tracking-tight">屏仕建設｜冉光 PIN LUCE</h1>
+        <p class="text-sm text-stone-500 mt-1.5">廣告上線進度核對與專案管理平台</p>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1.5">您的稱呼／單位（將顯示於核對紀錄）</label>
+          <input id="reviewer-name-input" type="text" placeholder="例如：屏仕建設 王小姐 / 傑思 AM" class="w-full px-4 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-brand-600 bg-stone-50/50" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1.5">專案通行密碼</label>
+          <input id="front-pwd-input" type="password" placeholder="請輸入專案密碼" class="w-full px-4 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-brand-600 bg-stone-50/50" onkeydown="if(event.key==='Enter') handleFrontLogin()" />
+        </div>
+        <div id="gas-login-hint" class="hidden text-xs text-stone-500 bg-stone-100 p-2.5 rounded-lg">
+          已連結雲端 GAS 資料庫，登入後將自動同步最新核對狀態。
+        </div>
+        <p id="front-login-err" class="text-xs text-red-600 hidden font-medium">密碼不正確，請重新輸入。</p>
+
+        <button onclick="handleFrontLogin()" class="w-full py-3 rounded-xl bg-stone-900 hover:bg-brand-800 text-white font-medium text-sm transition shadow-md">
+          進入核對平台
+        </button>
+      </div>
+
+      <div class="mt-6 pt-5 border-t border-stone-100 flex items-center justify-between text-xs text-stone-400">
+        <span>前期品牌推廣期：2026/12/18 – 2027/02/14</span>
+        <button onclick="toggleURLGasConfig()" class="text-brand-700 hover:underline">連線設定</button>
+      </div>
+      <div id="login-gas-box" class="hidden mt-3 pt-3 border-t border-stone-100 space-y-2">
+        <label class="block text-xs text-stone-600">Google Apps Script (GAS) 網址（選填，可於後台設定）：</label>
+        <input id="login-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300" />
+        <button onclick="saveGasUrlFromLogin()" class="w-full py-1.5 rounded-lg bg-brand-100 text-brand-900 text-xs font-medium hover:bg-brand-200">儲存連線網址並同步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MAIN APP SHELL ================= -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 glass-header border-b border-stone-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-stone-900 text-brand-200 font-serif font-bold flex items-center justify-center text-base shadow-xs">冉</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 id="header-project-title" class="font-serif font-bold text-base sm:text-lg text-stone-900">屏仕建設 × 冉光 PIN LUCE｜客戶核對進度管理</h1>
+              <span id="admin-badge" class="hidden px-2 py-0.5 text-[11px] font-semibold bg-amber-100 text-amber-900 rounded-md border border-amber-300">後台管理模式</span>
+            </div>
+            <p id="header-project-period" class="text-xs text-stone-500">首波品牌期走期：2026/12/18 – 2027/02/14 ｜ 整體媒體規劃：2026.12 – 2027.10</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+          <!-- Sync Status & Save Button -->
+          <div class="flex items-center gap-1.5 text-xs text-stone-600 bg-white px-3 py-1.5 rounded-xl border border-stone-200">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="current-user-label" class="font-medium">檢視者</span>
+            <span class="text-stone-300">|</span>
+            <span id="sync-status-label" class="text-stone-500">本機儲存</span>
+          </div>
+
+          <button onclick="syncWithCloud(true)" id="btn-cloud-sync" class="px-3 py-1.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition shadow-xs flex items-center gap-1.5">
+            <span>儲存／同步進度</span>
+          </button>
+
+          <button onclick="handleAdminButtonClick()" id="btn-admin-toggle" class="px-3 py-1.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-stone-700 text-xs font-medium transition">
+            後台管理
+          </button>
+
+          <button onclick="logoutFront()" class="px-2.5 py-1.5 rounded-xl text-stone-400 hover:text-stone-700 text-xs" title="登出">
+            登出
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex overflow-x-auto custom-scroll border-t border-stone-100">
+        <button onclick="switchTab('overview')" id="tab-overview" class="tab-btn px-4 py-3 text-xs sm:text-sm whitespace-nowrap transition tab-active">
+          1. 待確認事項總表 <span id="badge-confirm" class="ml-1 px-1.5 py-0.5 text-[11px] rounded-full bg-brand-100 text-brand-800">0/9</span>
+        </button>
+        <button onclick="switchTab('schedule')" id="tab-schedule" class="tab-btn px-4 py-3 text-xs sm:text-sm whitespace-nowrap text-stone-600 hover:text-stone-900 transition">
+          2. 階段走期與 GQ 時程 <span id="badge-schedule" class="ml-1 px-1.5 py-0.5 text-[11px] rounded-full bg-stone-200 text-stone-700">0/12</span>
+        </button>
+        <button onclick="switchTab('creative')" id="tab-creative" class="tab-btn px-4 py-3 text-xs sm:text-sm whitespace-nowrap text-stone-600 hover:text-stone-900 transition">
+          3. 創意素材選稿討論 <span id="badge-creative" class="ml-1 px-1.5 py-0.5 text-[11px] rounded-full bg-stone-200 text-stone-700">0/6</span>
+        </button>
+        <button onclick="switchTab('sem')" id="tab-sem" class="tab-btn px-4 py-3 text-xs sm:text-sm whitespace-nowrap text-stone-600 hover:text-stone-900 transition">
+          4. Google 關鍵字核對 <span id="badge-sem" class="ml-1 px-1.5 py-0.5 text-[11px] rounded-full bg-stone-200 text-stone-700">0/18</span>
+        </button>
+        <button onclick="switchTab('hub')" id="tab-hub" class="tab-btn px-4 py-3 text-xs sm:text-sm whitespace-nowrap text-brand-800 hover:text-brand-950 font-medium transition">
+          ★ 重點資料區（大表預算／規格／開戶授權）
+        </button>
+        <button onclick="switchTab('admin')" id="tab-admin" class="tab-btn hidden px-4 py-3 text-xs sm:text-sm whitespace-nowrap text-amber-800 font-semibold transition">
+          ⚙ 後台資料與雲端設定
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+
+      <!-- KPI Progress Summary Strip -->
+      <section id="kpi-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div onclick="switchTab('overview')" class="cursor-pointer bg-white p-4 rounded-2xl border border-stone-200/90 shadow-2xs hover:border-brand-400 transition">
+          <div class="flex justify-between items-center text-xs text-stone-500">
+            <span>上線待確認事項</span>
+            <span id="kpi-confirm-pct" class="font-bold text-brand-700">0%</span>
+          </div>
+          <div class="text-xl font-bold text-stone-900 mt-1" id="kpi-confirm-num">0 / 9 項已核定</div>
+          <div class="w-full h-1.5 bg-stone-100 rounded-full mt-2.5 overflow-hidden">
+            <div id="kpi-confirm-bar" class="h-full bg-brand-600 rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div onclick="switchTab('creative')" class="cursor-pointer bg-white p-4 rounded-2xl border border-stone-200/90 shadow-2xs hover:border-brand-400 transition">
+          <div class="flex justify-between items-center text-xs text-stone-500">
+            <span>創意素材選稿定案</span>
+            <span id="kpi-creative-pct" class="font-bold text-brand-700">0%</span>
+          </div>
+          <div class="text-xl font-bold text-stone-900 mt-1" id="kpi-creative-num">0 / 6 組已定稿</div>
+          <div class="w-full h-1.5 bg-stone-100 rounded-full mt-2.5 overflow-hidden">
+            <div id="kpi-creative-bar" class="h-full bg-amber-600 rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div onclick="switchTab('sem')" class="cursor-pointer bg-white p-4 rounded-2xl border border-stone-200/90 shadow-2xs hover:border-brand-400 transition">
+          <div class="flex justify-between items-center text-xs text-stone-500">
+            <span>SEM 品牌期關鍵字</span>
+            <span id="kpi-sem-pct" class="font-bold text-brand-700">0%</span>
+          </div>
+          <div class="text-xl font-bold text-stone-900 mt-1" id="kpi-sem-num">0 / 18 組已確認</div>
+          <div class="w-full h-1.5 bg-stone-100 rounded-full mt-2.5 overflow-hidden">
+            <div id="kpi-sem-bar" class="h-full bg-emerald-600 rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div onclick="switchTab('hub')" class="cursor-pointer bg-brand-50/70 p-4 rounded-2xl border border-brand-200 shadow-2xs hover:border-brand-500 transition">
+          <div class="flex justify-between items-center text-xs text-brand-800 font-medium">
+            <span>不清楚細節或授權流程？</span>
+            <span>點此查閱 &rarr;</span>
+          </div>
+          <div class="text-base font-bold text-stone-900 mt-1.5">重點資料區 & 開戶文件</div>
+          <p class="text-[11px] text-stone-600 mt-1">含 500 萬大表排程、各媒體規格、META/LINE/Google 授權申請</p>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 1: 待確認事項總表 ================= -->
+      <section id="view-overview" class="space-y-4 animate-fade">
+        <div class="bg-white rounded-2xl p-5 border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-stone-900">廣告上線待確認事項核對清單（9 大核心項目）</h2>
+            <p class="text-xs text-stone-500 mt-1">請點選各項目填寫回覆意見並切換確認狀態；若對規格或背景不清楚，可點選卡片右上角「重點資料說明」即時對照。</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="filter-confirm-status" onchange="renderConfirmations()" class="px-3 py-1.5 text-xs rounded-xl border border-stone-300 bg-stone-50">
+              <option value="all">全部狀態</option>
+              <option value="pending">待客戶回覆</option>
+              <option value="discussing">討論修改中</option>
+              <option value="approved">已確認核定</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="confirm-list" class="grid grid-cols-1 gap-4"></div>
+      </section>
+
+      <!-- ================= VIEW 2: 階段走期與 GQ 時程 ================= -->
+      <section id="view-schedule" class="hidden space-y-6 animate-fade">
+        <!-- 製作與換稿節點橫幅 -->
+        <div class="bg-stone-900 text-stone-100 rounded-2xl p-5 shadow-md">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-base font-bold text-brand-200">製作／鎖稿／上線關鍵節點一覽（Internal Working Schedule）</h2>
+            <span class="text-xs px-2.5 py-1 rounded-full bg-stone-800 text-amber-300 border border-stone-700">走期：2026/12/18 – 2027/02/14</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div class="bg-stone-800/90 p-3.5 rounded-xl border border-stone-700">
+              <div class="font-bold text-amber-300 mb-1">第一波｜12 月首波品牌記憶</div>
+              <p class="text-stone-300 leading-relaxed">12/1–3 精修 &rarr; 12/4–7 過稿 &rarr; 12/8 修改 &rarr; 12/9–10 二校 &rarr; <strong class="text-white">12/11 鎖稿</strong> &rarr; 12/14–15 Resize &rarr; 12/16 交 AM &rarr; <strong class="text-emerald-400">12/18 上線</strong>（12/21 備援）</p>
+            </div>
+            <div class="bg-stone-800/90 p-3.5 rounded-xl border border-stone-700">
+              <div class="font-bold text-amber-300 mb-1">第二波｜1 月換稿（信任與環境）</div>
+              <p class="text-stone-300 leading-relaxed">建議 <strong class="text-white">12/22 鎖稿</strong> &rarr; 12/23–24 Resize &rarr; 12/28 進稿 &rarr; <strong class="text-emerald-400">預排 1/1 換稿</strong>（1 月 LINE 依原表停投；同步執行 GQ 人物誌拍攝）</p>
+            </div>
+            <div class="bg-stone-800/90 p-3.5 rounded-xl border border-stone-700">
+              <div class="font-bold text-amber-300 mb-1">第三波｜2 月換稿（藝術生活）</div>
+              <p class="text-stone-300 leading-relaxed">建議 <strong class="text-white">1/21 鎖稿</strong> &rarr; 1/22–25 Resize &rarr; 1/26 進稿 &rarr; <strong class="text-emerald-400">預排 2/1 換稿</strong>（2 月中前僅品牌溝通，藝術稿移除參觀預約暗示）</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stage Filter -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2">
+            <button onclick="filterStage('all')" class="stage-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-stone-900 text-white" data-stage="all">全部傳播階段</button>
+            <button onclick="filterStage('第一個月 品牌記憶')" class="stage-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-stone-300 text-stone-700" data-stage="第一個月 品牌記憶">第一個月｜品牌記憶 (12/18–12/31)</button>
+            <button onclick="filterStage('第二個月 信任與環境')" class="stage-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-stone-300 text-stone-700" data-stage="第二個月 信任與環境">第二個月｜信任與環境 (1/1–1/31)</button>
+            <button onclick="filterStage('第三個月 藝術生活')" class="stage-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-stone-300 text-stone-700" data-stage="第三個月 藝術生活">第三個月｜藝術生活 (2/1–2/14)</button>
+          </div>
+          <button onclick="openRefTopic('specs')" class="text-xs font-medium text-brand-700 hover:underline">查看各媒體素材規格與埋碼原則 &rarr;</button>
+        </div>
+
+        <!-- Schedule Cards -->
+        <div id="schedule-list" class="space-y-4"></div>
+
+        <!-- GQ Special Timeline -->
+        <div class="bg-white rounded-2xl border border-stone-200 p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-stone-100 pb-4">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-brand-700">GQ 人物誌單檔專案（預算 NT$330,000）</span>
+              <h3 class="text-lg font-bold text-stone-900 mt-0.5">GQ 採訪拍攝與廣編稿上線 Timeline（2027/02/22 檔期已預訂）</h3>
+              <p class="text-xs text-stone-500 mt-1">請客戶協助於下方勾選 1 月份台中採訪拍攝日期（三擇一），並確認各審稿節點窗口。</p>
+            </div>
+            <div class="bg-brand-50 p-3.5 rounded-xl border border-brand-200">
+              <div class="text-xs font-semibold text-brand-900 mb-2">拍攝日期三選一（點選即記錄）：</div>
+              <div id="gq-shoot-options" class="flex flex-wrap gap-2"></div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-stone-200 text-stone-500 bg-stone-50">
+                  <th class="py-2.5 px-3">日期</th>
+                  <th class="py-2.5 px-3">工作事項</th>
+                  <th class="py-2.5 px-3">主要負責</th>
+                  <th class="py-2.5 px-3">交付／回覆重點</th>
+                  <th class="py-2.5 px-3">核對狀態</th>
+                  <th class="py-2.5 px-3">備註／窗口回覆</th>
+                </tr>
+              </thead>
+              <tbody id="gq-timeline-tbody" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 3: 創意素材選稿討論 ================= -->
+      <section id="view-creative" class="hidden space-y-4 animate-fade">
+        <div class="bg-white rounded-2xl p-5 border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-stone-900">屏仕建設 × 冉光｜創意素材選稿討論表（6 大溝通主題）</h2>
+            <p class="text-xs text-stone-500 mt-1">所有圖片皆為初版完稿候選，請點選欲採用的版本並填寫修改意見，選定主稿後再進行修改與延伸尺寸 Resize（非每版皆上刊）。</p>
+          </div>
+          <button onclick="openRefTopic('specs')" class="px-3.5 py-2 rounded-xl bg-brand-50 border border-brand-200 text-brand-800 text-xs font-medium hover:bg-brand-100 whitespace-nowrap">
+            查看圖片尺寸與上刊規範
+          </button>
+        </div>
+
+        <div id="creative-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- ================= VIEW 4: Google 關鍵字核對 ================= -->
+      <section id="view-sem" class="hidden space-y-5 animate-fade">
+        <div class="bg-white rounded-2xl p-5 border border-stone-200 space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-lg font-bold text-stone-900">Google 關鍵字上稿規劃核對（品牌期整合版・共 18 組候選字）</h2>
+              <p class="text-xs text-stone-500 mt-1">走期：2026/12/18–2027/2/14｜僅投完全比對 (Exact) 與詞組比對 (Phrase)，先不使用廣泛比對，確保品牌搜尋精準承接。</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="filter-sem-group" onchange="renderSEM()" class="px-3 py-1.5 text-xs rounded-xl border border-stone-300 bg-stone-50">
+                <option value="all">全部廣告群組 (18)</option>
+                <option value="屏仕建設品牌核心">1. 屏仕建設品牌核心 (7)</option>
+                <option value="冉光品牌與理念">2. 冉光品牌與理念 (9)</option>
+                <option value="品牌作品延伸">3. 品牌作品延伸 - 條件備選 (2)</option>
+              </select>
+              <button onclick="batchApproveSEM()" class="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium">
+                目前篩選字詞一鍵核准
+              </button>
+            </div>
+          </div>
+
+          <!-- 暫緩字詞提醒 -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-stone-100 text-xs">
+            <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+              <span class="font-bold text-amber-900">本期暫緩｜展覽相關字：</span>
+              <span class="text-stone-700">「冉光入境／展覽說明會」等衍生字，展期未定前暫緩不投。</span>
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+              <span class="font-bold text-amber-900">本期暫緩｜現場行動字：</span>
+              <span class="text-stone-700">預約、賞屋、參觀、接待中心、活動報名、填單、專線等暫不列入。</span>
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+              <span class="font-bold text-amber-900">本期暫緩｜銷售與泛字：</span>
+              <span class="text-stone-700">價格優惠、換屋、學區、戶型與非品牌住宅泛字，待正式銷售期另評。</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-stone-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-stone-100 text-stone-600 border-b border-stone-200">
+                  <th class="py-3 px-3">群組／優先級</th>
+                  <th class="py-3 px-3">關鍵字 & 比對</th>
+                  <th class="py-3 px-3 min-w-[280px]">回應式搜尋廣告文案預覽（標題 / 說明 / 路徑）</th>
+                  <th class="py-3 px-3">候選到達網址</th>
+                  <th class="py-3 px-3">核對狀態</th>
+                  <th class="py-3 px-3 min-w-[170px]">客戶修改備註</th>
+                </tr>
+              </thead>
+              <tbody id="sem-tbody" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 5: 重點資料區 (Reference Hub) ================= -->
+      <section id="view-hub" class="hidden space-y-6 animate-fade">
+        <!-- Top Quick Links & Cloud Files -->
+        <div class="bg-white rounded-2xl border border-stone-200 p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-brand-700">Project Reference Center</span>
+              <h2 class="text-lg font-bold text-stone-900">重點資料區｜原始表單、開戶授權申請與 500 萬媒體配置大表</h2>
+              <p class="text-xs text-stone-500 mt-0.5">核對過程中有任何不清楚的預算背景、媒體授權步驟、素材規格或埋碼邏輯，皆可於此處查閱完整依據。</p>
+            </div>
+          </div>
+
+          <!-- 雲端原始檔案連結卡 -->
+          <div id="resource-links-grid" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+        </div>
+
+        <!-- 媒體授權與開立帳號申請核對專區 -->
+        <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-stone-900">一、媒體授權與開立帳號申請文件進度</h3>
+              <p class="text-xs text-stone-500 mt-0.5">上線前必辦之三大平台廣告授權與帳號驗證程序（可點選切換辦理進度）：</p>
+            </div>
+          </div>
+          <div id="auth-docs-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- 大表：前期 500 萬媒體預算配置總覽 -->
+        <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-5">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-stone-100 pb-4">
+            <div>
+              <h3 class="text-base font-bold text-stone-900">二、大表總覽｜前期 500 萬方案：媒體配置與 11 個月波段排程（2026.12 – 2027.10）</h3>
+              <p class="text-xs text-stone-500 mt-1">報價總額：<strong class="text-stone-800">NT$ 5,000,000</strong>（媒體執行淨額 <strong class="text-stone-800">NT$ 4,166,667</strong> ＋ 代理商服務費 20% <strong class="text-stone-800">NT$ 833,333</strong>）</p>
+            </div>
+            <div class="flex flex-wrap gap-3 text-xs">
+              <div class="px-3 py-2 rounded-xl bg-stone-50 border border-stone-200">預估總曝光：<strong class="text-stone-900">45,833,951</strong></div>
+              <div class="px-3 py-2 rounded-xl bg-stone-50 border border-stone-200">預估總點擊：<strong class="text-stone-900">231,655</strong></div>
+              <div class="px-3 py-2 rounded-xl bg-stone-50 border border-stone-200">預估影片觀看：<strong class="text-stone-900">745,526</strong></div>
+            </div>
+          </div>
+
+          <!-- 9 大媒體任務角色與預算佔比 -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-stone-100 text-stone-600 border-b border-stone-200">
+                  <th class="py-2.5 px-3">媒體渠道</th>
+                  <th class="py-2.5 px-3">任務角色</th>
+                  <th class="py-2.5 px-3 text-right">媒體淨額 (NT$)</th>
+                  <th class="py-2.5 px-3 text-right">佔比</th>
+                  <th class="py-2.5 px-3">重點走期</th>
+                  <th class="py-2.5 px-3">配置原則與計價規格</th>
+                </tr>
+              </thead>
+              <tbody id="master-media-tbody" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+
+          <!-- 11 個月波段排程與預算明細 -->
+          <div>
+            <h4 class="text-sm font-bold text-stone-800 mb-2.5">2026.12 – 2027.10 各月份維運強度與媒體預算明細（單位：NT$）</h4>
+            <div class="overflow-x-auto custom-scroll">
+              <table class="w-full text-left border-collapse text-[11px]">
+                <thead>
+                  <tr class="bg-stone-900 text-stone-100">
+                    <th class="py-2.5 px-2.5 sticky left-0 bg-stone-900">項目／媒體</th>
+                    <th class="py-2.5 px-2.5">26年12月</th>
+                    <th class="py-2.5 px-2.5">27年1月</th>
+                    <th class="py-2.5 px-2.5">27年2月</th>
+                    <th class="py-2.5 px-2.5 bg-amber-900/60">27年3月(展)</th>
+                    <th class="py-2.5 px-2.5">27年4月</th>
+                    <th class="py-2.5 px-2.5">27年5月</th>
+                    <th class="py-2.5 px-2.5">27年6月</th>
+                    <th class="py-2.5 px-2.5">27年7月</th>
+                    <th class="py-2.5 px-2.5">27年8月</th>
+                    <th class="py-2.5 px-2.5 bg-amber-900/60">27年9月(展)</th>
+                    <th class="py-2.5 px-2.5">27年10月</th>
+                  </tr>
+                </thead>
+                <tbody id="master-monthly-tbody" class="divide-y divide-stone-200"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 素材規格與埋碼追蹤懶人包 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-3">
+            <h3 class="text-base font-bold text-stone-900">三、各媒體廣告素材與文案規格表</h3>
+            <ul class="space-y-2.5 text-xs text-stone-700 leading-relaxed">
+              <li class="p-3 rounded-xl bg-stone-50 border border-stone-100"><strong class="text-stone-900">META／IG 圖文廣告：</strong>主尺寸 1080×1080、延伸 1080×1350（JPG/PNG，IG＜30MB）。主要文字建議 50–150 字元，標題建議 27 字元。</li>
+              <li class="p-3 rounded-xl bg-stone-50 border border-stone-100"><strong class="text-stone-900">LINE LAP 圖文廣告：</strong>1080×1080、1200×628、600×400（JPG/PNG，＜5MB）。標題 20 字內、內文 75 字內。1 月停投，12/18–12/31 及 2/1–2/14 執行。</li>
+              <li class="p-3 rounded-xl bg-stone-50 border border-stone-100"><strong class="text-stone-900">Google SEM 搜尋廣告：</strong>每則標題 ≤30 半形字元、說明 ≤90 半形字元（中文按 2 字元計）。先擬 3 標題＋2 說明，不預填未確認產品或競品字。</li>
+              <li class="p-3 rounded-xl bg-stone-50 border border-stone-100"><strong class="text-stone-900">Google PMAX 跨版位：</strong>圖片橫式 1200×628、方形 1200×1200（建議另備直式 960×1200，單檔 ≤5MB，重點放中央 80%）；Logo 方形 1200×1200；<strong>必備影片</strong>（1920×1080 / 1080×1920，10 秒以上）；文字含 3 短標題＋1 長標題＋2 說明。</li>
+            </ul>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-3">
+            <h3 class="text-base font-bold text-stone-900">四、分階段導流與埋碼追蹤原則</h3>
+            <div class="p-4 rounded-xl bg-brand-50 border border-brand-200 text-xs text-stone-700 space-y-2 leading-relaxed">
+              <div class="font-bold text-brand-900">階段 A｜前期品牌導流（2026/12 – 2027/02 中旬）</div>
+              <p>先在核定導流頁（候選官網 <code class="bg-white px-1.5 py-0.5 rounded">https://p-scape.com.tw/</code> 與候選冉光頁 <code class="bg-white px-1.5 py-0.5 rounded">https://p-scape.elkleung.dev/pin-luce/</code>）確認 GA4 / GTM / Google Ads 基礎碼與對應事件。初期以「到站與有效互動」作觀察，<strong>不把一般頁面瀏覽直接視為留單名單</strong>。</p>
+            </div>
+            <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs text-stone-700 space-y-2 leading-relaxed">
+              <div class="font-bold text-emerald-900">階段 B｜後續活動報名／賞屋留單（展期與留單頁上線後）</div>
+              <p>待 3 月樣品屋／冉光入境或正式留單頁確定後，新增表單成功送出事件與跨網域追蹤測試，再將投放優化目標切換為有效名單轉換，並保留既有導流受眾累積再行銷。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 6: 後台管理面板 (Admin CMS) ================= -->
+      <section id="view-admin" class="hidden space-y-6 animate-fade">
+        <div class="bg-amber-50 border border-amber-300 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-amber-950">後台系統設定與內容建入管理</h2>
+            <p class="text-xs text-amber-900/80 mt-0.5">您在此修改的任何項目、連結、圖片或密碼，點擊「儲存並推送至雲端」即可讓所有前台登入者看到最新內容。</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportStateJSON()" class="px-3.5 py-2 rounded-xl bg-white border border-amber-400 text-amber-900 text-xs font-medium hover:bg-amber-100">匯出 JSON 備份</button>
+            <label class="px-3.5 py-2 rounded-xl bg-white border border-amber-400 text-amber-900 text-xs font-medium hover:bg-amber-100 cursor-pointer">
+              匯入 JSON 資料
+              <input type="file" accept=".json" class="hidden" onchange="importStateJSON(event)" />
+            </label>
+            <button onclick="resetToDefaultData()" class="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-medium hover:bg-red-700">重置為初始預設值</button>
+          </div>
+        </div>
+
+        <!-- 1. GAS 資料庫與密碼設定 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-4">
+            <h3 class="text-base font-bold text-stone-900">1. Google Apps Script (GAS) 雲端資料庫串接</h3>
+            <p class="text-xs text-stone-500 leading-relaxed">將隨附的 <code class="bg-stone-100 px-1.5 py-0.5 rounded">Code.gs</code> 貼入 Google 試算表的「擴充功能 &rarr; Apps Script」並部署為「網頁應用程式（任何人皆可存取）」後，將取得的網址貼於下方：</p>
+            <div>
+              <label class="block text-xs font-semibold text-stone-700 mb-1">GAS Web App 部署網址（URL）</label>
+              <input id="admin-gas-url" type="url" placeholder="https://script.google.com/macros/s/xxxxxx/exec" class="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="saveAdminGasConfig(true)" class="px-4 py-2 rounded-xl bg-brand-700 text-white text-xs font-medium hover:bg-brand-800">儲存網址並推送目前資料至 Google Sheet</button>
+              <button onclick="pullFromCloud()" class="px-4 py-2 rounded-xl border border-stone-300 text-stone-700 text-xs font-medium hover:bg-stone-50">從 Google Sheet 拉取最新資料</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-4">
+            <h3 class="text-base font-bold text-stone-900">2. 專案名稱與前台／後台密碼設定</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-stone-700 mb-1">前台標題</label>
+                <input id="admin-project-title" type="text" class="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">前台客戶登入密碼（預設 jsadways888）</label>
+                <input id="admin-front-pwd" type="text" class="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300 font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">後台管理密碼（預設 admin888）</label>
+                <input id="admin-back-pwd" type="text" class="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300 font-mono" />
+              </div>
+            </div>
+            <button onclick="saveBasicSettings()" class="px-4 py-2 rounded-xl bg-stone-900 text-white text-xs font-medium hover:bg-stone-700">更新專案與密碼設定</button>
+          </div>
+        </div>
+
+        <!-- 2. 雲端檔案與資料夾連結動態管理（支援未來無限新增／修改／刪除） -->
+        <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-4">
+          <div>
+            <h3 class="text-base font-bold text-stone-900">3. 重點資料區｜雲端檔案與資料夾連結管理（支援隨時新增最新檔案）</h3>
+            <p class="text-xs text-stone-500 mt-0.5">未來有任何新的 Google 試算表、簡報、雲端資料夾或結案報告，直接於下方新增即可顯示於前台「重點資料區」，無須重新部署網頁：</p>
+          </div>
+
+          <!-- 新增雲端連結表單 -->
+          <div class="p-4 rounded-xl bg-brand-50/70 border border-brand-200 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+            <div class="md:col-span-2">
+              <label class="block text-[11px] font-semibold text-brand-900 mb-1">分類標籤</label>
+              <input id="new-res-cat" type="text" placeholder="例：結案報告 / 補充素材" class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white" />
+            </div>
+            <div class="md:col-span-3">
+              <label class="block text-[11px] font-semibold text-brand-900 mb-1">檔案主標題</label>
+              <input id="new-res-title" type="text" placeholder="例：2月換稿素材雲端資料夾" class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white" />
+            </div>
+            <div class="md:col-span-3">
+              <label class="block text-[11px] font-semibold text-brand-900 mb-1">版本／日期副標題</label>
+              <input id="new-res-sub" type="text" placeholder="例：20270120_更新版" class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white" />
+            </div>
+            <div class="md:col-span-3">
+              <label class="block text-[11px] font-semibold text-brand-900 mb-1">Google 雲端共用網址</label>
+              <input id="new-res-url" type="url" placeholder="https://docs.google.com/..." class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white" />
+            </div>
+            <div class="md:col-span-1">
+              <button onclick="addResourceLinkItem()" class="w-full py-2 px-3 rounded-lg bg-brand-700 text-white text-xs font-medium hover:bg-brand-800 whitespace-nowrap">+ 新增</button>
+            </div>
+          </div>
+
+          <!-- 既有雲端連結清單編輯 -->
+          <div id="admin-links-editor" class="space-y-2.5"></div>
+          <button onclick="saveResourceLinks()" class="px-4 py-2 rounded-xl bg-stone-900 text-white text-xs font-medium hover:bg-stone-700">儲存上方所有雲端連結變更</button>
+        </div>
+
+        <!-- 3. 新增待確認事項 & 維護素材預覽圖 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-3">
+            <h3 class="text-base font-bold text-stone-900">4. 新增「待確認事項」項目（可附帶雲端檔案連結）</h3>
+            <input id="new-conf-title" type="text" placeholder="確認項目名稱（例如：3月冉光入境展期與素材確認）" class="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300" />
+            <textarea id="new-conf-desc" rows="2" placeholder="請協助確認／提供事項說明" class="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300"></textarea>
+            <textarea id="new-conf-rec" rows="2" placeholder="目前建議安排" class="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300"></textarea>
+            <input id="new-conf-link" type="url" placeholder="選填：附帶參考雲端檔案／資料夾連結 (https://...)" class="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300" />
+            <button onclick="addConfirmationItem()" class="px-4 py-2 rounded-xl bg-brand-700 text-white text-xs font-medium hover:bg-brand-800">+ 新增待確認項目</button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-3">
+            <h3 class="text-base font-bold text-stone-900">5. 為「創意素材選稿」貼上圖片預覽網址</h3>
+            <p class="text-xs text-stone-500">選擇主題與版本後貼上圖片直連網址（JPG/PNG/雲端圖床），客戶即可在前台直接點擊放大看圖選稿：</p>
+            <select id="admin-creative-select" onchange="populateCreativeVersionSelect()" class="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300"></select>
+            <select id="admin-version-select" class="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300"></select>
+            <input id="admin-version-img-url" type="url" placeholder="https://.../creative-v3.jpg" class="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300" />
+            <button onclick="saveCreativeImageUrl()" class="px-4 py-2 rounded-xl bg-brand-700 text-white text-xs font-medium hover:bg-brand-800">更新該版本預覽圖</button>
+          </div>
+        </div>
+
+        <!-- 4. 新增 SEM 關鍵字 -->
+        <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-3">
+          <h3 class="text-base font-bold text-stone-900">6. 新增 Google SEM 候選關鍵字</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input id="new-sem-group" type="text" placeholder="廣告群組（如：冉光品牌與理念）" class="px-3.5 py-2 text-xs rounded-xl border border-stone-300" />
+            <input id="new-sem-kw" type="text" placeholder="關鍵字" class="px-3.5 py-2 text-xs rounded-xl border border-stone-300" />
+            <select id="new-sem-match" class="px-3.5 py-2 text-xs rounded-xl border border-stone-300">
+              <option value="exact">完全比對 (exact)</option>
+              <option value="phrase">詞組比對 (phrase)</option>
+            </select>
+            <input id="new-sem-h1" type="text" placeholder="標題 1 (≤15中文字)" class="px-3.5 py-2 text-xs rounded-xl border border-stone-300" />
+            <input id="new-sem-h2" type="text" placeholder="標題 2 (≤15中文字)" class="px-3.5 py-2 text-xs rounded-xl border border-stone-300" />
+            <input id="new-sem-url" type="url" placeholder="到達網址 https://..." class="px-3.5 py-2 text-xs rounded-xl border border-stone-300" />
+            <input id="new-sem-desc" type="text" placeholder="說明文案 (≤45中文字)" class="sm:col-span-3 px-3.5 py-2 text-xs rounded-xl border border-stone-300" />
+          </div>
+          <button onclick="addSEMItem()" class="px-4 py-2 rounded-xl bg-brand-700 text-white text-xs font-medium hover:bg-brand-800">+ 新增關鍵字列</button>
+        </div>
+
+        <!-- 操作紀錄 Log -->
+        <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-3">
+          <h3 class="text-base font-bold text-stone-900">近期核對與修改紀錄（Audit Log）</h3>
+          <div id="audit-log-box" class="max-h-56 overflow-y-auto custom-scroll divide-y divide-stone-100 text-xs text-stone-600"></div>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="border-t border-stone-200 bg-white/70 py-4 px-6 text-center text-xs text-stone-400">
+      屏仕建設 × 冉光 PIN LUCE 數位媒體專案核對平台 ｜ Powered by JS Adways Media Management
+    </footer>
+  </div>
+
+<script>
+// ================= DEFAULT PROJECT DATABASE (完整內建四大核對表與開戶授權資料) =================
+const STORAGE_KEY = 'PIN_LUCE_PORTAL_STATE_V2';
+const DEFAULT_CLOUD_GAS_URL = 'https://script.google.com/macros/s/AKfycbyVERpTOl3OIm_deorAmVxjmtq2MPYLeZNOv0G0qduU90JOo0vNioDmXDTQSG1uZGlY/exec'; // 部署完成後將 GAS Web App URL 填入此處，客戶免設定即可自動連線
+const GAS_URL_KEY = 'PIN_LUCE_GAS_WEBAPP_URL';
+
+function getInitialState() {
+  return {
+    settings: {
+      projectTitle: '屏仕建設 × 冉光 PIN LUCE｜客戶核對進度管理',
+      projectPeriod: '首波品牌期走期：2026/12/18 – 2027/02/14 ｜ 整體媒體規劃：2026.12 – 2027.10',
+      frontPassword: 'jsadways888',
+      adminPassword: 'admin888',
+      gqSelectedDate: '待確認'
+    },
+    resources: [
+      { id: 'res1', title: 'Internal Working Schedule', subtitle: '素材與 GQ 更新版_20261204', category: '核心排程表', url: 'https://docs.google.com/spreadsheets/d/1Yb9P0cnquhKBypyYUDXIEOi90FW7EKIC/edit?usp=sharing' },
+      { id: 'res2', title: '創意素材選稿討論表', subtitle: '6 大主題初版完稿候選_20261204', category: '選稿討論表', url: 'https://docs.google.com/spreadsheets/d/1sg3rKUHKrkXMy4nH2kz8tOnkx6n9p1qa/edit?usp=sharing' },
+      { id: 'res3', title: 'Google 關鍵字上稿規劃', subtitle: '品牌期整合版 18 組字_20261204', category: 'SEM 規劃表', url: 'https://docs.google.com/spreadsheets/d/17CEJMk7HPO-F-y1PLSND_YwhBa7AZAm5/edit?usp=sharing' },
+      { id: 'res4', title: '前期 500 萬媒體配置大表', subtitle: '冉光 PIN LUCE 月份排程_20261105', category: '預算總表', url: 'https://docs.google.com/spreadsheets/d/1qLAM2m-d62pSgEXFFKVDqEAeabakDB0w/edit?usp=sharing' },
+      { id: 'res5', title: '媒體授權、開立帳號申請文件', subtitle: 'META / LINE LAP / Google 驗證教學資料夾', category: '開戶與授權', url: 'https://drive.google.com/drive/folders/169L1R3r-PCJ-ltrKiXtAsgVMDWrGm8ny?usp=sharing' }
+    ],
+    authDocs: [
+      {
+        id: 'auth1',
+        platform: 'META (FB / IG) 廣告授權',
+        desc: '粉專與企業管理平台（BM）廣告投放權限授權予傑思愛德威帳號，俾利 12/18 首波品牌貼文廣告準時上稿。',
+        checklist: '確認 FB 粉專管理員權限、IG 商業帳號綁定及廣告主身份驗證',
+        status: 'pending',
+        note: ''
+      },
+      {
+        id: 'auth2',
+        platform: 'LINE LAP 廣告帳號申請',
+        desc: '確認沿用既有 LINE OA 官方帳號，或同意授權由代理商代為申請專供廣告投放使用之新 OA 並送審 LAP 帳號。',
+        checklist: '提供 LINE OA 帳號 ID 與管理員審核通過確認（12/18 首波上線使用）',
+        status: 'pending',
+        note: ''
+      },
+      {
+        id: 'auth3',
+        platform: 'Google 廣告主驗證教學',
+        desc: '配合 Google Ads 政策完成「屏仕建設」廣告主商業登記證明文件提交與商家名稱驗證（影響 SEM 與 PMAX 商家顯示）。',
+        checklist: '準備公司設立登記表／統編證明並依驗證教學完成授權',
+        status: 'pending',
+        note: ''
+      }
+    ],
+    confirmations: [
+      {
+        id: 1,
+        title: 'LINE 官方帳號 (OA) 與 LAP 開戶授權',
+        ask: '目前是否已有 LINE OA 帳號？如有，請提供帳號 ID 及管理窗口；若無，是否同意授權我們代為申請一個專供廣告使用的 OA？',
+        recommend: '新 OA 以投放使用為主，暫不規劃日常經營；帳號歸屬與授權另確認（可參閱重點資料區「LINE LAP 廣告帳號申請」）。',
+        reply: '',
+        contactDate: '',
+        status: 'pending',
+        refTopic: 'auth'
+      },
+      {
+        id: 2,
+        title: '各媒體正式導流網址核定',
+        ask: '請核定 META／IG、LINE、SEM、PMAX 各自正式導流網址。目前候選官網（https://p-scape.com.tw/）及候選冉光頁（https://p-scape.elkleung.dev/pin-luce/）是否可作正式廣告導流？',
+        recommend: '需確認兩個網址皆可公開瀏覽、內容定案且完成追蹤設定；未確認前尚未視為已核定。',
+        reply: '',
+        contactDate: '',
+        status: 'pending',
+        refTopic: 'tracking'
+      },
+      {
+        id: 3,
+        title: '導流頁埋碼與技術窗口協作',
+        ask: '請確認預計埋碼的網站／頁面與網站技術窗口，並提供既有 GA4、Google Ads、GTM 等管理者協作方式（如已有）。',
+        recommend: '上線前由 AM 確認埋碼位置、追蹤 ID、事件及測試；前期先觀察到站與有效互動，後續有留單頁再新增報名／留單完成事件。',
+        reply: '',
+        contactDate: '',
+        status: 'pending',
+        refTopic: 'tracking'
+      },
+      {
+        id: 4,
+        title: 'Google PMAX 圖片、Logo 與必備影片確認',
+        ask: '請確認所選主稿、方形 Logo（1200×1200）及影片來源。各候選版已排入選稿表；PMAX 另須備妥 10 秒以上影片。',
+        recommend: '本案 PMAX 需備圖片＋影片；建議規劃橫式 16:9／直式 9:16 影片，並確認商家名稱「屏仕建設」與素材授權。',
+        reply: '',
+        contactDate: '',
+        status: 'pending',
+        refTopic: 'specs'
+      },
+      {
+        id: 5,
+        title: 'Google SEM 品牌期 18 組關鍵字與文案確認',
+        ask: 'SEM 為品牌期候選清單，請於「4. Google 關鍵字核對」頁籤確認 18 組品牌相關字詞、回應式文案、候選導流頁及既有作品頁使用條件。',
+        recommend: '本期僅用完全／詞組比對，不納入現場賞屋行動字、展期報名字及未核定產品宣稱。',
+        reply: '',
+        contactDate: '',
+        status: 'pending',
+        refTopic: 'specs'
+      },
+      {
+        id: 6,
+        title: 'GQ 人物誌採訪拍攝日期三選一（2/22 已預訂上線）',
+        ask: 'GQ 已回覆 2027/1/14（四）、1/18（一）、1/20（三）可安排台中拍攝；請擇一並確認受訪人、拍攝地點及配合窗口。',
+        recommend: '媒體已預訂 2/22（一）上線檔期。1/4 需提供背景資料、1/8 企劃、1/11 回覆；可同步於第 2 頁籤點選拍攝日。',
+        reply: '',
+        contactDate: '',
+        status: 'pending',
+        refTopic: 'budget'
+      },
+      {
+        id: 7,
+        title: '創意素材選稿與獎項／書香／藝術公開資訊核實',
+        ask: '請於「3. 創意素材選稿討論」選定各波候選版與文案，並確認五大獎項標章、書香／學區措辭及藝術合作可公開內容。',
+        recommend: '2 月中前只做品牌聲量；藝術主視覺圖內「走進冉光／感受入境」將先改為品牌美學語句，不宣稱樣品屋或展覽已開放。',
+        reply: '',
+        contactDate: '',
+        status: 'pending',
+        refTopic: 'specs'
+      },
+      {
+        id: 8,
+        title: 'GQ 受訪資料提交與四階段審稿窗口確認',
+        ask: '請確認能否於 1/4 提供新聞稿與受訪者基本資料，並確認 1/11、1/29、2/16、2/18 能否依 GQ 節點回覆審稿。',
+        recommend: 'GQ 預計 1/8 提供拍攝企劃、1/27 初稿與照片小檔、2/12 精修照＋廣編預覽＋社群文、2/18 最終確認定案。',
+        reply: '',
+        contactDate: '',
+        status: 'pending',
+        refTopic: 'budget'
+      },
+      {
+        id: 9,
+        title: '上刊情境示意圖與正式完稿認知確認',
+        ask: '請確認目前工作表內之上刊情境僅供選稿與版位討論；若採用藝術示意文字，仍需由設計輸出對應正式稿與各尺寸 Resize。',
+        recommend: 'GQ 示意圖使用提案版面情境，不替代 1 月實際採訪照片；手機預覽示意亦非實際投放截圖。',
+        reply: '',
+        contactDate: '',
+        status: 'pending',
+        refTopic: 'specs'
+      }
+    ],
+    schedules: [
+      {
+        id: 'sch1',
+        stage: '第一個月 品牌記憶',
+        channel: 'META／IG 圖文廣告',
+        period: '2026/12/18 – 12/31（12/16 進稿）',
+        concept: '細節裡的用心・一束光的生活想像',
+        strategy: '先建立「誰蓋的、為何而蓋」的信任；以細節堅持連結冉光光影理念，擴大社群接觸，現階段累積理解與到站，不急於要求留單。',
+        creativeSpec: '細節V3／V4（2擇1）＋ 門形光影2／門形光影／風土引入門（3擇1）｜JPG/PNG 1080×1080、1080×1350',
+        copy: '【屏仕建設1】標題：每一處細節都先用心｜內文：從圖紙上的一次推敲，到生活裡的一處細節，屏仕以對土地與人的理解，回應家的日常…（按鈕：瞭解詳情）\n【冉光理念】標題：讓光走進日常｜內文：光，不只是建築裡的一項條件，也是一整天生活的表情…（按鈕：瞭解詳情）',
+        landingUrl: '導流網址待客戶提供',
+        status: 'pending',
+        note: ''
+      },
+      {
+        id: 'sch2',
+        stage: '第一個月 品牌記憶',
+        channel: 'LINE LAP 競價廣告',
+        period: '2026/12/18 – 12/31（12/16 進稿）',
+        concept: '細節裡的用心・一束光的生活想像',
+        strategy: '把 META 建立的品牌印象帶進家庭共同決策圈，與 SEM 形成「看見—搜尋—理解」的承接。',
+        creativeSpec: '同首波選定主視覺延伸 Resize｜JPG/PNG＜5MB，1080×1080、1200×628、600×400',
+        copy: '【屏仕建設1】標題：每一處細節都先用心｜內文：屏仕從土地與日常出發，把建築的用心藏進細節。一起認識屏仕品牌。\n【冉光理念】標題：讓光走進日常｜內文：光不只是建築條件，也是日常的表情。一起認識冉光讓風景住進生活的理念。',
+        landingUrl: '導流網址待客戶提供',
+        status: 'pending',
+        note: ''
+      },
+      {
+        id: 'sch3',
+        stage: '第一個月 品牌記憶',
+        channel: 'Google SEM 搜尋廣告',
+        period: '2026/12/18 – 12/31（12/16 進稿）',
+        concept: '細節裡的用心・一束光的生活想像',
+        strategy: '承接 META、LINE 曝光後產生的主動查找，讓對建商與冉光有興趣者找到一致官方資訊。',
+        creativeSpec: '純文字搜尋廣告｜標題≤30半形字元、說明≤90半形字元（詳見第 4 頁籤 18 組字詞表）',
+        copy: '標題：屏仕建設官方資訊／認識品牌建築理念／讓風景住進生活\n說明1：認識屏仕建設從土地脈絡出發的建築思考，了解品牌理念與生活美學。\n說明2：從圖紙細節到生活日常，認識屏仕建設對土地、建築與人的用心。',
+        landingUrl: '待提供並先確認埋碼',
+        status: 'pending',
+        note: ''
+      },
+      {
+        id: 'sch4',
+        stage: '第一個月 品牌記憶',
+        channel: 'Google PMAX 跨版位廣告',
+        period: '2026/12/18 – 12/31（12/16 進稿）',
+        concept: '細節裡的用心・一束光的生活想像',
+        strategy: '將品牌與理念資產延伸為圖片＋影片，擴大 Google 跨版位接觸並持續強化視覺記憶。',
+        creativeSpec: '圖片 1200×628、1200×1200 ＋ Logo 1200×1200 ＋ 影片 16:9 / 9:16（10秒以上）',
+        copy: '短標題：屏仕建設／冉光建築理念／讓風景住進生活裡\n長標題：從屏仕建設的細節用心，到冉光的光影日常，認識讓風景住進生活的建築思考\n商家名稱：屏仕建設（待驗證）',
+        landingUrl: '待提供並先確認埋碼',
+        status: 'pending',
+        note: ''
+      },
+      {
+        id: 'sch5',
+        stage: '第二個月 信任與環境',
+        channel: 'META／IG 圖文廣告',
+        period: '2027/01/01 – 01/31（12/28 擬進稿）',
+        concept: '長住陪伴・逢甲書香與靜巷',
+        strategy: '從建商信任推進到生活環境理解；品牌陪伴稿建立情感記憶，書香稿帶出逢甲與靜巷的生活想像。',
+        creativeSpec: '品牌陪伴（季節反差／成長／成長配色反差 3擇1）＋ 地點環境（書香V5）｜1080×1080、1080×1350',
+        copy: '【屏仕建設2】標題：同一扇窗不同人生｜內文：同一扇窗，會看見不同階段的自己。屏仕從人的生活出發，思考建築如何承接日常的變化…\n【地點環境】標題：把書香讀進生活｜內文：地點不只是一個座標，也是一種生活選擇。從逢甲書香到靜巷日常…',
+        landingUrl: '導流網址待客戶提供',
+        status: 'pending',
+        note: ''
+      },
+      {
+        id: 'sch6',
+        stage: '第二個月 信任與環境',
+        channel: 'LINE LAP（1 月依原表停投）',
+        period: '2027/01/01 – 01/31（本月停投）',
+        concept: '保留前期累積，銜接 2 月換稿',
+        strategy: '1 月依原媒體預算大表停投，不製作本月新稿；由 META、SEM、PMAX 與 GQ 籌備承接品牌與地點溝通。',
+        creativeSpec: '本月不製作新稿',
+        copy: '—',
+        landingUrl: '—',
+        status: 'approved',
+        note: '依大表規劃 1 月暫停投放'
+      },
+      {
+        id: 'sch7',
+        stage: '第二個月 信任與環境',
+        channel: 'Google SEM 搜尋廣告',
+        period: '2027/01/01 – 01/31（12/28 擬進稿）',
+        concept: '長住陪伴・地點環境理解',
+        strategy: '接住品牌故事與環境內容引發的進一步查找，將好感轉為對品牌及逢甲靜巷地點的理解。',
+        creativeSpec: '文字搜尋廣告｜與 META 傳遞一致內容，不擴入未核定產品或預約訴求',
+        copy: '標題：認識冉光生活環境／把書香讀進生活\n說明1：從逢甲書香到靜巷日常，了解冉光如何把地點轉譯成生活選擇。\n說明2：把逢甲的書香讀進生活，從環境內容認識冉光的日常想像。',
+        landingUrl: '待提供並確認埋碼',
+        status: 'pending',
+        note: ''
+      },
+      {
+        id: 'sch8',
+        stage: '第二個月 信任與環境',
+        channel: 'Google PMAX 跨版位廣告',
+        period: '2027/01/01 – 01/31（12/28 擬進稿）',
+        concept: '長住陪伴・地點環境理解',
+        strategy: '以品牌陪伴與生活環境的圖片、影片延伸接觸情境，補足 META 社群以外觸及。',
+        creativeSpec: '第 2 波主稿延伸圖片 1200×628、1200×1200 ＋ Logo ＋ 影片 10 秒以上',
+        copy: '短標題：屏仕建設／冉光生活環境／把書香讀進生活\n長標題：從人的日常出發，認識屏仕的建築用心，了解冉光的逢甲書香與靜巷生活想像',
+        landingUrl: '待提供並確認埋碼',
+        status: 'pending',
+        note: ''
+      },
+      {
+        id: 'sch9',
+        stage: '第三個月 藝術生活',
+        channel: 'META／IG 圖文廣告',
+        period: '2027/02/01 – 02/14（1/26 擬進稿）',
+        concept: '品牌延續・藝術融入日常',
+        strategy: '從品牌信任延伸到「是否認同這種生活」；以五大獎項肯定＋藝術空間想像再接觸既有興趣者。展期未定前不使用開放或報名訴求。',
+        creativeSpec: '五大獎項V4（標章待確認）＋ 藝術合作5-3（需改品牌語句完稿）｜1080×1080、1080×1350',
+        copy: '【屏仕建設品牌延續】標題：每一份用心都為日常｜內文：家的感受，來自每一天累積的細節…\n【藝術合作／樣品屋概念】標題：讓藝術住進日常｜內文：當藝術走進日常，家的風景也有了新的想像。冉光以藝術與空間的對話，探索居住的另一種表情…',
+        landingUrl: '導流網址待客戶提供',
+        status: 'pending',
+        note: ''
+      },
+      {
+        id: 'sch10',
+        stage: '第三個月 藝術生活',
+        channel: 'LINE LAP 競價廣告',
+        period: '2027/02/01 – 02/14（1/26 擬進稿）',
+        concept: '品牌延續・藝術融入日常',
+        strategy: '2 月重新進入家庭日常，以品牌承諾與藝術生活雙主題把品味轉為可分享的居住想像。',
+        creativeSpec: '第 3 波主稿 Resize｜1080×1080、1200×628、600×400（＜5MB）',
+        copy: '【屏仕建設品牌延續】標題：每一份用心都為日常\n【藝術合作／樣品屋概念】標題：讓藝術住進日常｜當藝術與空間相遇，家的風景有了新的想像。',
+        landingUrl: '導流網址待客戶提供',
+        status: 'pending',
+        note: ''
+      },
+      {
+        id: 'sch11',
+        stage: '第三個月 藝術生活',
+        channel: 'Google SEM 搜尋廣告',
+        period: '2027/02/01 – 02/14（1/26 擬進稿）',
+        concept: '品牌延續・藝術融入日常',
+        strategy: '承接藝術生活及品牌溝通帶來的主動搜尋，維持品牌資訊承接，不寫未定展期或賞屋邀約。',
+        creativeSpec: '文字搜尋廣告（待活動與留單頁完成後才增加報名訴求與事件）',
+        copy: '標題：冉光生活美學／讓藝術住進日常\n說明1：以藝術與空間的對話，認識冉光的生活美學，延伸對家的想像。\n說明2：光不只是建築條件，也是生活的表情。認識冉光對日常風景的想像。',
+        landingUrl: '待提供並確認埋碼',
+        status: 'pending',
+        note: ''
+      },
+      {
+        id: 'sch12',
+        stage: '第三個月 藝術生活',
+        channel: 'Google PMAX 跨版位廣告',
+        period: '2027/02/01 – 02/14（1/26 擬進稿）',
+        concept: '品牌延續・藝術融入日常',
+        strategy: '以品牌與藝術生活圖片、影片擴大接觸，為後續「認同—行動」留單轉換累積高意圖受眾。',
+        creativeSpec: '第 3 波圖片 1200×628、1200×1200 ＋ Logo ＋ 影片',
+        copy: '短標題：屏仕建設／冉光藝術生活／讓藝術住進家\n長標題：延續屏仕對生活的用心，以藝術與空間的對話，打開冉光對家的另一種想像',
+        landingUrl: '待提供並確認埋碼',
+        status: 'pending',
+        note: ''
+      }
+    ],
+    gqTimeline: [
+      { id: 'gq1', date: '2027/01/04 (一)', task: '客戶提供相關資料', owner: '客戶／JS', focus: '提供新聞稿、受訪者基本資料與建築作品背景', status: 'pending', note: '' },
+      { id: 'gq2', date: '2027/01/08 (五)', task: 'GQ 提供拍攝企劃', owner: 'GQ', focus: '廣編大綱、受訪者訪綱與拍攝風格企劃', status: 'pending', note: '' },
+      { id: 'gq3', date: '2027/01/11 (一)', task: '客戶回覆拍攝企劃', owner: '客戶／JS', focus: '彙整企劃與訪綱確認意見', status: 'pending', note: '' },
+      { id: 'gq4', date: '1/14、1/18、1/20 (擇一)', task: '台中採訪拍攝執行', owner: 'GQ／客戶／JS', focus: '兩代經營者人物採訪與情境拍攝（三日擇一）', status: 'pending', note: '' },
+      { id: 'gq5', date: '2027/01/27 (三)', task: '提供初稿與照片小檔', owner: 'GQ', focus: '廣編文字初稿與毛片小檔供客戶檢視', status: 'pending', note: '' },
+      { id: 'gq6', date: '2027/01/29 (五)', task: '客戶回覆初稿與挑片', owner: '客戶／JS', focus: '整合文字修改意見並確認入選精修照片', status: 'pending', note: '' },
+      { id: 'gq7', date: '2027/02/02 (二)', task: '提供二修文字', owner: 'GQ', focus: '文字第二輪修訂確認', status: 'pending', note: '' },
+      { id: 'gq8', date: '2027/02/12 (五)', task: '提供精修照／預覽／社群文', owner: 'GQ', focus: '精修照片、廣編網頁預覽、FB 社群推播文案一併檢視', status: 'pending', note: '' },
+      { id: 'gq9', date: '2027/02/16 (二)', task: '客戶回覆最終修正需求', owner: '客戶／JS', focus: '彙整三項內容微調意見', status: 'pending', note: '' },
+      { id: 'gq10', date: '2027/02/18 (四)', task: '最終定稿確認', owner: '客戶／JS／GQ', focus: '確認最終精修照、廣編版面與社群文字鎖稿', status: 'pending', note: '' },
+      { id: 'gq11', date: '2027/02/22 (一)', task: 'GQ 廣編稿正式上線', owner: 'GQ', focus: '檔期已預訂；提供上線連結與宣傳版位回報', status: 'pending', note: '' }
+    ],
+    creatives: [
+      {
+        id: 'cr1',
+        code: '01',
+        wave: '第一波品牌溝通 (12/18–12/31)',
+        title: '屏仕品牌 1｜細節用心',
+        rule: '2 擇 1',
+        focus: '比較圖紙構圖、文案排列與品牌 Logo 呈現。選定主稿後再延伸各媒體 Resize。',
+        versions: [
+          { id: 'v1', name: '版本 1｜細節 V3', imgUrl: '' },
+          { id: 'v2', name: '版本 2｜細節 V4', imgUrl: '' }
+        ],
+        selectedVersion: '',
+        feedback: '',
+        status: 'pending'
+      },
+      {
+        id: 'cr2',
+        code: '02',
+        wave: '第一波理念溝通 (12/18–12/31)',
+        title: '冉光理念｜風土與光影',
+        rule: '3 擇 1',
+        focus: '比較光影氣氛、門形空間想像與文案閱讀感受。',
+        versions: [
+          { id: 'v1', name: '版本 1｜門形光影2 V5', imgUrl: '' },
+          { id: 'v2', name: '版本 2｜門形光影 V5', imgUrl: '' },
+          { id: 'v3', name: '版本 3｜風土引入門 V5', imgUrl: '' }
+        ],
+        selectedVersion: '',
+        feedback: '',
+        status: 'pending'
+      },
+      {
+        id: 'cr3',
+        code: '03',
+        wave: '第二波品牌溝通 (1/1–1/31)',
+        title: '屏仕品牌 2｜長住陪伴',
+        rule: '3 擇 1',
+        focus: '比較季節對照或家庭成長的敘事，以及配色與人物情境。',
+        versions: [
+          { id: 'v1', name: '版本 1｜陪伴季節反差 V5', imgUrl: '' },
+          { id: 'v2', name: '版本 2｜陪伴成長 V5', imgUrl: '' },
+          { id: 'v3', name: '版本 3｜陪伴成長配色反差 V5', imgUrl: '' }
+        ],
+        selectedVersion: '',
+        feedback: '',
+        status: 'pending'
+      },
+      {
+        id: 'cr4',
+        code: '04',
+        wave: '第二波環境溝通 (1/1–1/31)',
+        title: '地點環境｜逢甲書香',
+        rule: '單版確認與字詞核實',
+        focus: '確認逢甲書香與靜巷的環境意象；⚠️ 圖中文字「學區」等說法仍須客戶核實是否合規可公開。',
+        versions: [
+          { id: 'v1', name: '版本 1｜書香 V5', imgUrl: '' }
+        ],
+        selectedVersion: '',
+        feedback: '',
+        status: 'pending'
+      },
+      {
+        id: 'cr5',
+        code: '05',
+        wave: '第三波品牌溝通 (2/1–2/14)',
+        title: '屏仕品牌延續｜作品肯定',
+        rule: '單版確認與標章核實',
+        focus: '⚠️ 請確認五大獎項名稱、年份、對應作品及標章使用權，是否保留於本波主視覺。',
+        versions: [
+          { id: 'v1', name: '版本 1｜五大獎項 V4', imgUrl: '' }
+        ],
+        selectedVersion: '',
+        feedback: '',
+        status: 'pending'
+      },
+      {
+        id: 'cr6',
+        code: '06',
+        wave: '第三波藝術生活溝通 (2/1–2/14)',
+        title: '藝術合作｜藝術生活想像',
+        rule: '原圖討論與改字完稿',
+        focus: '⚠️ 原圖保留供討論；圖內「走進冉光／感受入境」須改為品牌美學語句，2 月中前不作現場參觀或預約邀請。',
+        versions: [
+          { id: 'v1', name: '版本 1｜藝術合作 5-3（待改品牌語句）', imgUrl: '' }
+        ],
+        selectedVersion: '',
+        feedback: '',
+        status: 'pending'
+      }
+    ],
+    semKeywords: [
+      { id: 'kw1', group: '屏仕建設品牌核心', keyword: '屏仕建設', match: 'exact', h1: '屏仕建設官方資訊', h2: '認識品牌建築理念', desc: '認識屏仕建設從土地脈絡出發的建築思考，了解品牌理念與生活美學。', url: 'https://p-scape.com.tw/', path: '品牌 / 理念', intent: '尋找屏仕品牌資訊', priority: 'high', status: 'pending', note: '' },
+      { id: 'kw2', group: '屏仕建設品牌核心', keyword: '屏仕建設官方', match: 'exact', h1: '屏仕建設官方資訊', h2: '從細節認識屏仕', desc: '從圖紙細節到生活日常，認識屏仕建設對土地、建築與人的用心。', url: 'https://p-scape.com.tw/', path: '官方 / 品牌', intent: '確認品牌資訊來源', priority: 'high', status: 'pending', note: '' },
+      { id: 'kw3', group: '屏仕建設品牌核心', keyword: '屏仕建設評價', match: 'phrase', h1: '認識屏仕建設', h2: '從品牌理念到作品', desc: '了解屏仕建設的品牌理念與建築作品，從內容認識對生活的思考。', url: 'https://p-scape.com.tw/', path: '品牌 / 作品', intent: '查證建商品牌背景', priority: 'high', status: 'pending', note: '' },
+      { id: 'kw4', group: '屏仕建設品牌核心', keyword: '屏仕建案', match: 'phrase', h1: '屏仕建設建築思考', h2: '讓風景住進生活', desc: '從品牌的建築思考出發，了解屏仕如何回應土地與人的生活需求。', url: 'https://p-scape.com.tw/', path: '品牌 / 建築', intent: '了解屏仕品牌作品', priority: 'medium', status: 'pending', note: '' },
+      { id: 'kw5', group: '屏仕建設品牌核心', keyword: '屏仕建設建案', match: 'phrase', h1: '屏仕建設品牌故事', h2: '認識對家的用心', desc: '探索屏仕建設的品牌故事，從細節與日常理解家的生活價值。', url: 'https://p-scape.com.tw/', path: '品牌 / 故事', intent: '查找品牌旗下作品', priority: 'high', status: 'pending', note: '' },
+      { id: 'kw6', group: '屏仕建設品牌核心', keyword: '屏仕建設 創辦人', match: 'phrase', h1: '屏仕建設品牌故事', h2: '從土地出發的初心', desc: '從土地脈絡到人的日常，認識屏仕建設的品牌初心與建築選擇。', url: 'https://p-scape.com.tw/', path: '品牌 / 初心', intent: '了解品牌經營理念', priority: 'medium', status: 'pending', note: '' },
+      { id: 'kw7', group: '屏仕建設品牌核心', keyword: '屏仕建設質感宅', match: 'phrase', h1: '屏仕建設生活美學', h2: '為日常用心思考', desc: '屏仕建設從生活出發，思考建築與環境的關係，延伸家的日常想像。', url: 'https://p-scape.com.tw/', path: '生活 / 美學', intent: '了解屏仕生活風格', priority: 'medium', status: 'pending', note: '' },
+      { id: 'kw8', group: '冉光品牌與理念', keyword: '冉光', match: 'exact', h1: '冉光建築理念', h2: '讓風景住進生活', desc: '認識冉光的光影與空間思考，從屏仕建設的理念延伸日常生活想像。', url: 'https://p-scape.elkleung.dev/pin-luce/', path: '冉光 / 理念', intent: '查找冉光品牌資訊', priority: 'high', status: 'pending', note: '' },
+      { id: 'kw9', group: '冉光品牌與理念', keyword: '冉光建案', match: 'exact', h1: '認識冉光理念', h2: '從光影理解日常', desc: '從光影與空間的關係出發，認識冉光如何思考建築與生活。', url: 'https://p-scape.elkleung.dev/pin-luce/', path: '冉光 / 建築', intent: '了解冉光品牌與理念', priority: 'high', status: 'pending', note: '' },
+      { id: 'kw10', group: '冉光品牌與理念', keyword: '屏仕冉光', match: 'phrase', h1: '屏仕建設與冉光', h2: '建築與日常的對話', desc: '從屏仕的品牌用心到冉光的光影理念，了解讓風景住進生活的思考。', url: 'https://p-scape.elkleung.dev/pin-luce/', path: '屏仕 / 冉光', intent: '建立建商與冉光連結', priority: 'high', status: 'pending', note: '' },
+      { id: 'kw11', group: '冉光品牌與理念', keyword: '冉光理念', match: 'phrase', h1: '認識冉光生活理念', h2: '讓光走進日常', desc: '光不只是建築條件，也是生活的表情。認識冉光對日常風景的想像。', url: 'https://p-scape.elkleung.dev/pin-luce/', path: '冉光 / 理念', intent: '理解冉光命名與生活理念', priority: 'high', status: 'pending', note: '' },
+      { id: 'kw12', group: '冉光品牌與理念', keyword: '冉光建築理念', match: 'phrase', h1: '冉光建築理念', h2: '土地與光影的對話', desc: '從土地、光影到人的日常，了解屏仕建設以冉光回應生活的思考。', url: 'https://p-scape.elkleung.dev/pin-luce/', path: '冉光 / 建築', intent: '了解冉光設計理念', priority: 'medium', status: 'pending', note: '' },
+      { id: 'kw13', group: '冉光品牌與理念', keyword: '冉光生活美學', match: 'phrase', h1: '冉光生活美學', h2: '讓藝術住進日常', desc: '以藝術與空間的對話，認識冉光的生活美學，延伸對家的想像。', url: 'https://p-scape.elkleung.dev/pin-luce/', path: '冉光 / 美學', intent: '認識藝術生活概念', priority: 'medium', status: 'pending', note: '' },
+      { id: 'kw14', group: '冉光品牌與理念', keyword: '冉光地點', match: 'phrase', h1: '認識冉光生活環境', h2: '把書香讀進生活', desc: '從逢甲書香到靜巷日常，了解冉光如何把地點轉譯成生活選擇。', url: 'https://p-scape.elkleung.dev/pin-luce/', path: '冉光 / 環境', intent: '查找生活環境背景', priority: 'medium', status: 'pending', note: '' },
+      { id: 'kw15', group: '冉光品牌與理念', keyword: '冉光逢甲', match: 'phrase', h1: '冉光的逢甲生活想像', h2: '認識書香與靜巷', desc: '把逢甲的書香讀進生活，從環境內容認識冉光的日常想像。', url: 'https://p-scape.elkleung.dev/pin-luce/', path: '冉光 / 環境', intent: '品牌與地點複合查找', priority: 'medium', status: 'pending', note: '' },
+      { id: 'kw16', group: '冉光品牌與理念', keyword: '冉光採光', match: 'phrase', h1: '認識冉光光影理念', h2: '光與日常自然相遇', desc: '從晨光到暮色，了解冉光如何把自然光影轉譯成生活的表情。', url: 'https://p-scape.elkleung.dev/pin-luce/', path: '冉光 / 光影', intent: '了解品牌的光影理念', priority: 'medium', status: 'pending', note: '' },
+      { id: 'kw17', group: '品牌作品延伸', keyword: '屏仕建設森之驛', match: 'phrase', h1: '屏仕建設品牌作品', h2: '從作品理解生活', desc: '從屏仕建設的品牌與作品內容，認識建築如何回應土地與日常生活。', url: 'https://p-scape.com.tw/', path: '品牌 / 作品', intent: '查找既有品牌作品（條件式備選）', priority: 'low', status: 'pending', note: '' },
+      { id: 'kw18', group: '品牌作品延伸', keyword: '屏仕建設大尺之間', match: 'phrase', h1: '屏仕建設建築作品', h2: '認識土地與人的關係', desc: '從土地與人的關係出發，透過屏仕建設的作品內容理解品牌思考。', url: 'https://p-scape.com.tw/', path: '品牌 / 作品', intent: '查找既有品牌作品（條件式備選）', priority: 'low', status: 'pending', note: '' }
+    ],
+    logs: [
+      { time: '2026/12/07 13:50', user: '系統初始化', action: '已載入屏仕建設【冉光 PIN LUCE】三大核對表、500萬配置大表與媒體授權清單' }
+    ]
+  };
+}
+
+// Master Budget Data (Read-only Reference Data from 大表_20261105)
+const MASTER_MEDIA_SUMMARY = [
+  { name: 'META／IG', role: '品牌觸及＋建案推廣／名單', budget: '1,581,667', share: '38.0%', period: '2026/12 – 2027/10', note: '圖片貼文 CPC $15 ($947,970) ＋ 影音貼文 CPV $0.85 ($633,697)；純品牌期不推建案' },
+  { name: 'LINE LAP', role: '家庭決策圈滲透＋再行銷', budget: '1,000,000', share: '24.0%', period: '2026/12 – 2027/10 (1月暫停)', note: '圖片 CPC $8.5 ($599,034) ＋ 影音 CPM $60 ($400,966)；家庭決策圈滲透' },
+  { name: 'GQ 廣編 (人物誌)', role: '人物誌／品牌品味背書', budget: '330,000', share: '7.9%', period: '2027年1月拍攝 / 2/22上線', note: 'GQ 動態廣編 Plus（含編輯採訪、FB boosting 與原生曝光）' },
+  { name: 'Google SEM', role: '搜尋意圖收網＋預約收單', budget: '300,000', share: '7.2%', period: '每月投放 (11個月)', note: '預估 CPC $16，約 18,750 點擊；超低度維運期亦保留品牌字防守' },
+  { name: 'Google PMAX', role: '跨版位自動化影音圖文接觸', budget: '300,000', share: '7.2%', period: '每月投放 (11個月)', note: '全年 30 萬；單價、計價模式及成效基準待確認，不套用 SEM 單價' },
+  { name: 'POPIN 原生廣告', role: '配合兩次展覽內容深化導流', budget: '250,000', share: '6.0%', period: '2027年 3–4月、9–10月', note: 'CPC $7.5；配合 3 月樣品屋／冉光入境及 9 月城市脈動展覽' },
+  { name: '新聞稿多網聯發', role: '展覽公關造勢與權威媒體曝光', budget: '210,000', share: '5.0%', period: '2027年 3月、9月、10月', note: '3月出機影音方案 13 萬（3大影音新聞+20網）；9月、10月一般聯發各 4 萬' },
+  { name: '口碑論壇 & Threads', role: '社群話題預熱與理性購屋討論', budget: '195,000', share: '4.7%', period: '2–4月、7–10月', note: '依指定月額執行（2月、4月、7月、8月、10月各 2.3 萬；3月、9月各 4 萬）' }
+];
+
+const MASTER_MONTHLY_ROWS = [
+  ['節慶／關鍵事件', '雙12｜品牌維持', 'GQ人物誌｜指定例外', '春節｜2/21恢復常態', '樣品屋／冉光入境', '繳稅季前置', '繳稅季', '梅雨季｜618', '常態推廣', '鬼月｜8/21恢復', '城市脈動｜918', '城市脈動延伸'],
+  ['維運強度', '超低度維運', '超低度維運', '前20日超低/後常態', '常態推廣(100%)', '前半常態/後半超低', '超低度維運', '低度維運(50%)', '常態推廣', '前20日超低/後常態', '常態推廣(100%)', '常態推廣'],
+  ['META／IG', '59,667', '70,000', '51,000', '300,000', '180,000', '90,000', '150,000', '150,000', '51,000', '300,000', '180,000'],
+  ['LINE LAP', '30,000', '— (停投)', '30,000', '200,000', '120,000', '60,000', '100,000', '100,000', '30,000', '200,000', '130,000'],
+  ['Google SEM', '20,000', '30,000', '20,000', '50,000', '20,000', '20,000', '20,000', '25,000', '20,000', '50,000', '25,000'],
+  ['Google PMAX', '20,000', '20,000', '20,000', '50,000', '30,000', '20,000', '20,000', '20,000', '20,000', '50,000', '30,000'],
+  ['GQ 廣編', '—', '330,000', '—', '—', '—', '—', '—', '—', '—', '—', '—'],
+  ['POPIN', '—', '—', '—', '80,000', '40,000', '—', '—', '—', '—', '80,000', '50,000'],
+  ['新聞稿多網聯發', '—', '—', '—', '130,000', '—', '—', '—', '—', '—', '40,000', '40,000'],
+  ['口碑論壇', '—', '—', '23,000', '40,000', '23,000', '—', '—', '23,000', '23,000', '40,000', '23,000'],
+  ['每月媒體淨額合計', '129,667', '450,000', '144,000', '850,000', '413,000', '190,000', '290,000', '318,000', '144,000', '760,000', '478,000']
+];
+
+// ================= RUNTIME STATE =================
+let appState = loadLocalState();
+let currentUser = sessionStorage.getItem('PIN_LUCE_USER') || '';
+let isFrontAuthed = sessionStorage.getItem('PIN_LUCE_AUTH') === '1';
+let isAdmin = sessionStorage.getItem('PIN_LUCE_ADMIN') === '1';
+let currentStageFilter = 'all';
+
+function loadLocalState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { console.warn(e); }
+  return getInitialState();
+}
+
+function saveLocalState(actionNote) {
+  if (actionNote) {
+    const now = new Date();
+    const ts = `${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    appState.logs.unshift({ time: ts, user: currentUser || '使用者', action: actionNote });
+    if (appState.logs.length > 80) appState.logs.length = 80;
+  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+  updateKPIsAndBadges();
+}
+
+function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  document.getElementById('toast-icon').className = isError ? 'text-red-400 font-bold' : 'text-emerald-400 font-bold';
+  t.classList.remove('hidden');
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => t.classList.add('hidden'), 3200);
+}
+
+// ================= AUTH & CLOUD SYNC =================
+function getGasUrl() {
+  const urlParams = new URLSearchParams(window.location.search);
+  return urlParams.get('gas') || localStorage.getItem(GAS_URL_KEY) || DEFAULT_CLOUD_GAS_URL || '';
+}
+
+function toggleURLGasConfig() {
+  const box = document.getElementById('login-gas-box');
+  box.classList.toggle('hidden');
+  document.getElementById('login-gas-url').value = getGasUrl();
+}
+
+async function saveGasUrlFromLogin() {
+  const val = document.getElementById('login-gas-url').value.trim();
+  localStorage.setItem(GAS_URL_KEY, val);
+  if (val) {
+    await pullFromCloud(true);
+    document.getElementById('gas-login-hint').classList.remove('hidden');
+  }
+  showToast('已更新雲端連線設定');
+}
+
+async function handleFrontLogin() {
+  const pwd = document.getElementById('front-pwd-input').value.trim();
+  const name = document.getElementById('reviewer-name-input').value.trim() || '屏仕／專案團隊';
+
+  if (getGasUrl()) {
+    await pullFromCloud(true);
+  }
+
+  if (pwd === appState.settings.frontPassword || pwd === appState.settings.adminPassword) {
+    currentUser = name;
+    isFrontAuthed = true;
+    sessionStorage.setItem('PIN_LUCE_USER', currentUser);
+    sessionStorage.setItem('PIN_LUCE_AUTH', '1');
+    if (pwd === appState.settings.adminPassword) {
+      isAdmin = true;
+      sessionStorage.setItem('PIN_LUCE_ADMIN', '1');
+    }
+    document.getElementById('front-login-err').classList.add('hidden');
+    enterApp();
+  } else {
+    document.getElementById('front-login-err').classList.remove('hidden');
+  }
+}
+
+function logoutFront() {
+  sessionStorage.removeItem('PIN_LUCE_AUTH');
+  sessionStorage.removeItem('PIN_LUCE_ADMIN');
+  isFrontAuthed = false;
+  isAdmin = false;
+  document.getElementById('app-shell').classList.add('hidden');
+  document.getElementById('login-screen').classList.remove('hidden');
+  document.getElementById('front-pwd-input').value = '';
+}
+
+function handleAdminButtonClick() {
+  if (isAdmin) {
+    switchTab('admin');
+  } else {
+    toggleAdminModal(true);
+  }
+}
+
+function toggleAdminModal(show) {
+  const m = document.getElementById('admin-login-modal');
+  if (show) {
+    m.classList.remove('hidden');
+    document.getElementById('admin-pwd-input').value = '';
+    document.getElementById('admin-login-err').classList.add('hidden');
+    setTimeout(() => document.getElementById('admin-pwd-input').focus(), 50);
+  } else {
+    m.classList.add('hidden');
+  }
+}
+
+function verifyAdmin() {
+  const val = document.getElementById('admin-pwd-input').value.trim();
+  if (val === appState.settings.adminPassword) {
+    isAdmin = true;
+    sessionStorage.setItem('PIN_LUCE_ADMIN', '1');
+    toggleAdminModal(false);
+    updateAdminUI();
+    switchTab('admin');
+    showToast('已切換至後台管理模式');
+  } else {
+    document.getElementById('admin-login-err').classList.remove('hidden');
+  }
+}
+
+function updateAdminUI() {
+  document.getElementById('admin-badge').classList.toggle('hidden', !isAdmin);
+  document.getElementById('tab-admin').classList.toggle('hidden', !isAdmin);
+  document.getElementById('btn-admin-toggle').textContent = isAdmin ? '⚙ 後台設定' : '後台管理';
+}
+
+async function syncWithCloud(manual = false) {
+  saveLocalState(manual ? '手動儲存並同步核對進度' : '');
+  const gasUrl = getGasUrl();
+  if (!gasUrl) {
+    showToast('已儲存於本機瀏覽器（若需跨裝置同步請於後台設定 GAS 網址）');
+    return;
+  }
+  try {
+    document.getElementById('sync-status-label').textContent = '雲端同步中...';
+    const res = await fetch(gasUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'saveState', state: appState, updatedBy: currentUser })
+    });
+    const data = await res.json();
+    if (data && data.ok) {
+      document.getElementById('sync-status-label').textContent = '已同步 GAS 雲端';
+      document.getElementById('sync-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
+      showToast('已成功同步至 Google Sheet 雲端資料庫！');
+    } else {
+      throw new Error(data.error || '回傳格式異常');
+    }
+  } catch (err) {
+    console.error(err);
+    document.getElementById('sync-status-label').textContent = '本機已存 (雲端連線失敗)';
+    document.getElementById('sync-dot').className = 'w-2 h-2 rounded-full bg-amber-500';
+    showToast('已存於本機，但 GAS 雲端同步失敗，請檢查部署權限', true);
+  }
+}
+
+async function pullFromCloud(silent = false) {
+  const gasUrl = getGasUrl();
+  if (!gasUrl) {
+    if (!silent) showToast('尚未設定 GAS Web App 網址', true);
+    return;
+  }
+  try {
+    const res = await fetch(gasUrl + (gasUrl.includes('?') ? '&' : '?') + 'action=getState&t=' + Date.now());
+    const data = await res.json();
+    if (data && data.ok && data.state && data.state.confirmations) {
+      appState = data.state;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      if (isFrontAuthed) renderAll();
+      document.getElementById('sync-status-label').textContent = '已同步 GAS 雲端';
+      if (!silent) showToast('已從 Google Sheet 載入最新進度！');
+    } else if (!silent) {
+      showToast('雲端尚無資料，請先點擊「推送目前資料至 Google Sheet」初始化');
+    }
+  } catch (err) {
+    console.warn('GAS pull error:', err);
+    if (!silent) showToast('無法讀取 GAS 網址，請確認已部署為「任何人」可存取', true);
+  }
+}
+
+// ================= UI NAVIGATION & RENDERING =================
+function enterApp() {
+  document.getElementById('login-screen').classList.add('hidden');
+  document.getElementById('app-shell').classList.remove('hidden');
+  document.getElementById('current-user-label').textContent = currentUser;
+  document.getElementById('sync-status-label').textContent = getGasUrl() ? 'GAS 雲端連線' : '本機瀏覽器儲存';
+  updateAdminUI();
+  renderAll();
+}
+
+function switchTab(tab) {
+  const views = ['overview', 'schedule', 'creative', 'sem', 'hub', 'admin'];
+  views.forEach(v => {
+    document.getElementById('view-' + v).classList.toggle('hidden', v !== tab);
+    const btn = document.getElementById('tab-' + v);
+    if (btn) btn.classList.toggle('tab-active', v === tab);
+  });
+  if (tab === 'admin') renderAdminPanel();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function statusPillHTML(status) {
+  if (status === 'approved') return '<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">✓ 已確認核定</span>';
+  if (status === 'discussing') return '<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">✎ 討論修改中</span>';
+  return '<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200">● 待客戶回覆</span>';
+}
+
+function renderAll() {
+  document.getElementById('header-project-title').textContent = appState.settings.projectTitle;
+  document.getElementById('header-project-period').textContent = appState.settings.projectPeriod;
+  updateKPIsAndBadges();
+  renderConfirmations();
+  renderSchedules();
+  renderGQTimeline();
+  renderCreatives();
+  renderSEM();
+  renderHub();
+  if (isAdmin) renderAdminPanel();
+}
+
+function updateKPIsAndBadges() {
+  const confTotal = appState.confirmations.length;
+  const confDone = appState.confirmations.filter(i => i.status === 'approved').length;
+  const confPct = confTotal ? Math.round((confDone / confTotal) * 100) : 0;
+  document.getElementById('badge-confirm').textContent = `${confDone}/${confTotal}`;
+  document.getElementById('kpi-confirm-pct').textContent = `${confPct}%`;
+  document.getElementById('kpi-confirm-num').textContent = `${confDone} / ${confTotal} 項已核定`;
+  document.getElementById('kpi-confirm-bar').style.width = `${confPct}%`;
+
+  const schTotal = appState.schedules.length;
+  const schDone = appState.schedules.filter(i => i.status === 'approved').length;
+  document.getElementById('badge-schedule').textContent = `${schDone}/${schTotal}`;
+
+  const crTotal = appState.creatives.length;
+  const crDone = appState.creatives.filter(i => i.status === 'approved').length;
+  const crPct = crTotal ? Math.round((crDone / crTotal) * 100) : 0;
+  document.getElementById('badge-creative').textContent = `${crDone}/${crTotal}`;
+  document.getElementById('kpi-creative-pct').textContent = `${crPct}%`;
+  document.getElementById('kpi-creative-num').textContent = `${crDone} / ${crTotal} 組已定稿`;
+  document.getElementById('kpi-creative-bar').style.width = `${crPct}%`;
+
+  const semTotal = appState.semKeywords.length;
+  const semDone = appState.semKeywords.filter(i => i.status === 'approved').length;
+  const semPct = semTotal ? Math.round((semDone / semTotal) * 100) : 0;
+  document.getElementById('badge-sem').textContent = `${semDone}/${semTotal}`;
+  document.getElementById('kpi-sem-pct').textContent = `${semPct}%`;
+  document.getElementById('kpi-sem-num').textContent = `${semDone} / ${semTotal} 組已確認`;
+  document.getElementById('kpi-sem-bar').style.width = `${semPct}%`;
+}
+
+// ---------- 1. 待確認事項 ----------
+function renderConfirmations() {
+  const filter = document.getElementById('filter-confirm-status').value;
+  const box = document.getElementById('confirm-list');
+  const items = appState.confirmations.filter(c => filter === 'all' || c.status === filter);
+
+  box.innerHTML = items.map((item, idx) => `
+    <div class="bg-white rounded-2xl border ${item.status === 'approved' ? 'border-emerald-300 bg-emerald-50/15' : 'border-stone-200'} p-5 shadow-2xs transition">
+      <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-lg bg-stone-900 text-brand-200 text-xs font-bold flex items-center justify-center">0${item.id}</span>
+          <h3 class="font-bold text-base text-stone-900">${escapeHTML(item.title)}</h3>
+          ${statusPillHTML(item.status)}
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          ${item.attachUrl ? `<a href="${escapeHTML(item.attachUrl)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-stone-900 hover:bg-brand-800 text-white text-xs font-medium">開啟附帶雲端檔 &nearr;</a>` : ''}
+          <button onclick="openRefTopic('${item.refTopic || 'specs'}')" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-800 border border-brand-200 text-xs font-medium">
+            ？ 重點資料說明
+          </button>
+          ${isAdmin ? `<button onclick="deleteConfirmation(${item.id})" class="text-xs text-red-500 hover:underline px-1">刪除</button>` : ''}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
+        <div class="lg:col-span-7 space-y-2">
+          <div class="p-3 rounded-xl bg-stone-50 border border-stone-100">
+            <span class="font-bold text-stone-800 block mb-1">請協助確認／提供：</span>
+            <p class="text-stone-700 leading-relaxed">${escapeHTML(item.ask)}</p>
+          </div>
+          <div class="p-3 rounded-xl bg-brand-50/50 border border-brand-100">
+            <span class="font-bold text-brand-900 block mb-1">傑思目前建議安排：</span>
+            <p class="text-stone-600 leading-relaxed">${escapeHTML(item.recommend)}</p>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-stone-50/80 p-3.5 rounded-xl border border-stone-200 flex flex-col justify-between space-y-3">
+          <div>
+            <label class="block font-bold text-stone-800 mb-1">客戶回覆／決議紀錄：</label>
+            <textarea rows="2" onchange="updateConfirmation(${item.id}, 'reply', this.value)" placeholder="請在此輸入回覆或提供資訊..." class="w-full px-3 py-2 rounded-lg border border-stone-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-600">${escapeHTML(item.reply)}</textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-medium text-stone-600 mb-1">回覆窗口／日期</label>
+              <input type="text" value="${escapeHTML(item.contactDate)}" onchange="updateConfirmation(${item.id}, 'contactDate', this.value)" placeholder="例：王小姐 12/08" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-stone-600 mb-1">切換核對狀態</label>
+              <select onchange="updateConfirmation(${item.id}, 'status', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs font-medium">
+                <option value="pending" ${item.status === 'pending' ? 'selected' : ''}>● 待客戶回覆</option>
+                <option value="discussing" ${item.status === 'discussing' ? 'selected' : ''}>✎ 討論修改中</option>
+                <option value="approved" ${item.status === 'approved' ? 'selected' : ''}>✓ 已確認核定</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateConfirmation(id, field, val) {
+  const target = appState.confirmations.find(c => c.id === id);
+  if (!target) return;
+  target[field] = val;
+  if (!target.contactDate && currentUser) {
+    const d = new Date();
+    target.contactDate = `${currentUser} (${d.getMonth()+1}/${d.getDate()})`;
+  }
+  saveLocalState(`更新待確認事項 #${id}「${target.title}」(${field})`);
+  renderConfirmations();
+  showToast(`已更新項目 #${id}`);
+}
+
+function deleteConfirmation(id) {
+  if (!confirm('確定要刪除此待確認項目嗎？')) return;
+  appState.confirmations = appState.confirmations.filter(c => c.id !== id);
+  saveLocalState(`刪除待確認事項 #${id}`);
+  renderConfirmations();
+}
+
+// ---------- 2. 階段走期與 GQ 時程 ----------
+function filterStage(stage) {
+  currentStageFilter = stage;
+  document.querySelectorAll('.stage-pill').forEach(btn => {
+    const active = btn.dataset.stage === stage;
+    btn.className = active
+      ? 'stage-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-stone-900 text-white'
+      : 'stage-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-stone-300 text-stone-700 hover:bg-stone-100';
+  });
+  renderSchedules();
+}
+
+function renderSchedules() {
+  const box = document.getElementById('schedule-list');
+  const list = appState.schedules.filter(s => currentStageFilter === 'all' || s.stage === currentStageFilter);
+
+  box.innerHTML = list.map(s => `
+    <div class="bg-white rounded-2xl border ${s.status === 'approved' ? 'border-emerald-300' : 'border-stone-200'} p-5 shadow-2xs">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-md bg-stone-900 text-brand-200 text-xs font-semibold">${escapeHTML(s.stage)}</span>
+          <h3 class="font-bold text-base text-stone-900">${escapeHTML(s.channel)}</h3>
+          <span class="text-xs text-stone-500">｜${escapeHTML(s.period)}</span>
+        </div>
+        <div class="flex items-center gap-2">
+          ${statusPillHTML(s.status)}
+          <select onchange="updateSchedule('${s.id}', 'status', this.value)" class="px-2.5 py-1 rounded-lg border border-stone-300 text-xs bg-stone-50">
+            <option value="pending" ${s.status === 'pending' ? 'selected' : ''}>待確認</option>
+            <option value="discussing" ${s.status === 'discussing' ? 'selected' : ''}>修改討論中</option>
+            <option value="approved" ${s.status === 'approved' ? 'selected' : ''}>已核對通過</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-3.5 text-xs">
+        <div class="space-y-2">
+          <div><span class="font-bold text-stone-800">創意概念：</span><span class="text-brand-800 font-medium">${escapeHTML(s.concept)}</span></div>
+          <div><span class="font-bold text-stone-800">媒體策略：</span><p class="text-stone-600 leading-relaxed mt-0.5">${escapeHTML(s.strategy)}</p></div>
+          <div><span class="font-bold text-stone-800">素材與規格：</span><p class="text-stone-600 leading-relaxed mt-0.5">${escapeHTML(s.creativeSpec)}</p></div>
+        </div>
+
+        <div class="bg-stone-50 p-3.5 rounded-xl border border-stone-100 whitespace-pre-line text-stone-700 leading-relaxed">
+          <span class="font-bold text-stone-900 block mb-1">候選廣告文案（紅字待客戶確認）：</span>${escapeHTML(s.copy)}
+        </div>
+
+        <div class="flex flex-col justify-between space-y-2 bg-brand-50/40 p-3.5 rounded-xl border border-brand-100">
+          <div>
+            <label class="font-bold text-stone-800 block mb-1">點擊導流網址：</label>
+            <input type="text" value="${escapeHTML(s.landingUrl)}" onchange="updateSchedule('${s.id}', 'landingUrl', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs" />
+          </div>
+          <div>
+            <label class="font-bold text-stone-800 block mb-1">階段核對備註／文案微調意見：</label>
+            <textarea rows="2" onchange="updateSchedule('${s.id}', 'note', this.value)" placeholder="若文案或走期需調整請填寫於此..." class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs">${escapeHTML(s.note)}</textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateSchedule(id, field, val) {
+  const item = appState.schedules.find(s => s.id === id);
+  if (!item) return;
+  item[field] = val;
+  saveLocalState(`更新排程「${item.stage} - ${item.channel}」`);
+  renderSchedules();
+  showToast('已更新階段排程核對狀態');
+}
+
+function renderGQTimeline() {
+  const dates = ['2027/1/14 (四)', '2027/1/18 (一)', '2027/1/20 (三)', '待確認'];
+  const optBox = document.getElementById('gq-shoot-options');
+  optBox.innerHTML = dates.map(d => {
+    const active = appState.settings.gqSelectedDate === d;
+    return `<button onclick="selectGQDate('${d}')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition ${active ? 'bg-brand-700 text-white shadow-xs' : 'bg-white border border-brand-300 text-brand-900 hover:bg-brand-100'}">${active ? '✓ ' : ''}${d}</button>`;
+  }).join('');
+
+  const tbody = document.getElementById('gq-timeline-tbody');
+  tbody.innerHTML = appState.gqTimeline.map(g => `
+    <tr class="hover:bg-stone-50/80">
+      <td class="py-2.5 px-3 font-mono font-medium text-stone-800 whitespace-nowrap">${escapeHTML(g.date)}</td>
+      <td class="py-2.5 px-3 font-semibold text-stone-900">${escapeHTML(g.task)}</td>
+      <td class="py-2.5 px-3 text-stone-600 whitespace-nowrap">${escapeHTML(g.owner)}</td>
+      <td class="py-2.5 px-3 text-stone-600">${escapeHTML(g.focus)}</td>
+      <td class="py-2.5 px-3">
+        <select onchange="updateGQNode('${g.id}', 'status', this.value)" class="px-2 py-1 rounded-lg border border-stone-300 text-xs bg-white">
+          <option value="pending" ${g.status === 'pending' ? 'selected' : ''}>待執行／待確認</option>
+          <option value="discussing" ${g.status === 'discussing' ? 'selected' : ''}>進行中</option>
+          <option value="approved" ${g.status === 'approved' ? 'selected' : ''}>✓ 已確認完成</option>
+        </select>
+      </td>
+      <td class="py-2.5 px-3">
+        <input type="text" value="${escapeHTML(g.note)}" onchange="updateGQNode('${g.id}', 'note', this.value)" placeholder="填寫窗口或備註..." class="w-full min-w-[140px] px-2.5 py-1 rounded-lg border border-stone-200 text-xs" />
+      </td>
+    </tr>
+  `).join('');
+}
+
+function selectGQDate(d) {
+  appState.settings.gqSelectedDate = d;
+  const conf6 = appState.confirmations.find(c => c.id === 6);
+  if (conf6 && d !== '待確認') {
+    conf6.reply = `已選定拍攝日：${d}` + (conf6.reply ? ` ｜ ${conf6.reply.replace(/已選定拍攝日：[^｜]+｜?\s*/, '')}` : '');
+  }
+  saveLocalState(`選擇 GQ 採訪拍攝日：${d}`);
+  renderGQTimeline();
+  renderConfirmations();
+  showToast(`已記錄 GQ 拍攝候選日：${d}`);
+}
+
+function updateGQNode(id, field, val) {
+  const g = appState.gqTimeline.find(x => x.id === id);
+  if (!g) return;
+  g[field] = val;
+  saveLocalState(`更新 GQ 時程節點「${g.task}」`);
+  showToast('已更新 GQ 節點狀態');
+}
+
+// ---------- 3. 創意素材選稿討論 ----------
+function renderCreatives() {
+  const box = document.getElementById('creative-list');
+  box.innerHTML = appState.creatives.map(cr => `
+    <div class="bg-white rounded-2xl border ${cr.status === 'approved' ? 'border-emerald-300' : 'border-stone-200'} p-5 flex flex-col justify-between space-y-4 shadow-2xs">
+      <div>
+        <div class="flex items-start justify-between gap-2 mb-2">
+          <div>
+            <span class="text-[11px] font-semibold text-brand-700">${escapeHTML(cr.wave)} ｜ ${escapeHTML(cr.rule)}</span>
+            <h3 class="text-base font-bold text-stone-900 mt-0.5">${escapeHTML(cr.code)}　${escapeHTML(cr.title)}</h3>
+          </div>
+          ${statusPillHTML(cr.status)}
+        </div>
+        <p class="text-xs text-stone-600 bg-stone-50 p-3 rounded-xl border border-stone-100 leading-relaxed">${escapeHTML(cr.focus)}</p>
+
+        <!-- 候選版本點選區 -->
+        <div class="mt-3.5 space-y-2">
+          <div class="text-xs font-bold text-stone-800">點選採用版本：</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${cr.versions.map(v => {
+              const selected = cr.selectedVersion === v.name;
+              return `
+                <div onclick="selectCreativeVersion('${cr.id}', '${v.name}')" class="cursor-pointer p-3 rounded-xl border transition flex flex-col justify-between gap-2 ${selected ? 'border-brand-700 bg-brand-50 ring-2 ring-brand-600/20' : 'border-stone-200 hover:border-brand-400 bg-white'}">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold ${selected ? 'text-brand-950' : 'text-stone-800'}">${selected ? '● ' : '○ '}${escapeHTML(v.name)}</span>
+                  </div>
+                  ${v.imgUrl ? `
+                    <div class="relative group mt-1" onclick="event.stopPropagation(); openImgModal('${escapeHTML(cr.title)} - ${escapeHTML(v.name)}', '${escapeHTML(v.imgUrl)}')">
+                      <img src="${escapeHTML(v.imgUrl)}" alt="${escapeHTML(v.name)}" class="w-full h-28 object-cover rounded-lg border border-stone-200" />
+                      <span class="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-stone-900/80 text-white text-[10px]">點擊放大</span>
+                    </div>
+                  ` : `<span class="text-[11px] text-stone-400">（可對照原始選稿表圖檔，或由後台貼入預覽圖）</span>`}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-stone-100 space-y-2.5 text-xs">
+        <div>
+          <label class="font-bold text-stone-800 block mb-1">修改意見／文字與細節調整說明：</label>
+          <textarea rows="2" onchange="updateCreative('${cr.id}', 'feedback', this.value)" placeholder="請填寫選稿原因、文案微調或標章確認意見..." class="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs">${escapeHTML(cr.feedback)}</textarea>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-stone-500">目前選定：<strong class="text-stone-900">${escapeHTML(cr.selectedVersion || '尚未選稿')}</strong></span>
+          <select onchange="updateCreative('${cr.id}', 'status', this.value)" class="px-3 py-1.5 rounded-xl border border-stone-300 bg-stone-50 font-medium">
+            <option value="pending" ${cr.status === 'pending' ? 'selected' : ''}>● 待選稿</option>
+            <option value="discussing" ${cr.status === 'discussing' ? 'selected' : ''}>✎ 需修改二校</option>
+            <option value="approved" ${cr.status === 'approved' ? 'selected' : ''}>✓ 已選定定稿</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectCreativeVersion(crId, vName) {
+  const cr = appState.creatives.find(c => c.id === crId);
+  if (!cr) return;
+  cr.selectedVersion = vName;
+  if (cr.status === 'pending') cr.status = 'discussing';
+  saveLocalState(`素材選稿「${cr.title}」選擇：${vName}`);
+  renderCreatives();
+  showToast(`已選擇：${vName}`);
+}
+
+function updateCreative(crId, field, val) {
+  const cr = appState.creatives.find(c => c.id === crId);
+  if (!cr) return;
+  cr[field] = val;
+  saveLocalState(`更新素材選稿「${cr.title}」(${field})`);
+  renderCreatives();
+  showToast('已儲存選稿討論意見');
+}
+
+// ---------- 4. Google SEM 關鍵字核對 ----------
+function renderSEM() {
+  const gFilter = document.getElementById('filter-sem-group').value;
+  const tbody = document.getElementById('sem-tbody');
+  const rows = appState.semKeywords.filter(k => gFilter === 'all' || k.group === gFilter);
+
+  tbody.innerHTML = rows.map(k => {
+    const priColor = k.priority === 'high' ? 'bg-brand-100 text-brand-900' : (k.priority === 'medium' ? 'bg-stone-100 text-stone-700' : 'bg-amber-50 text-amber-800');
+    return `
+      <tr class="${k.status === 'approved' ? 'bg-emerald-50/30' : 'hover:bg-stone-50'}">
+        <td class="py-3 px-3 align-top">
+          <div class="font-semibold text-stone-800">${escapeHTML(k.group)}</div>
+          <span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-medium ${priColor}">優先級: ${escapeHTML(k.priority)}</span>
+          <div class="text-[11px] text-stone-400 mt-1">${escapeHTML(k.intent)}</div>
+        </td>
+        <td class="py-3 px-3 align-top">
+          <div class="font-bold text-sm text-stone-900">${escapeHTML(k.keyword)}</div>
+          <span class="inline-block mt-1 px-2 py-0.5 rounded bg-stone-100 text-stone-600 font-mono text-[10px]">${k.match === 'exact' ? '[完全比對]' : '"詞組比對"'}</span>
+        </td>
+        <td class="py-3 px-3 align-top">
+          <div class="p-2.5 rounded-xl bg-stone-50 border border-stone-200/80 space-y-1">
+            <div class="text-[11px] text-stone-500">贊助商廣告 · ${escapeHTML(k.url)} › ${escapeHTML(k.path || '')}</div>
+            <div class="font-bold text-blue-800 text-xs">${escapeHTML(k.h1)} ｜ ${escapeHTML(k.h2)}</div>
+            <div class="text-stone-600 text-[11px] leading-relaxed">${escapeHTML(k.desc)}</div>
+          </div>
+        </td>
+        <td class="py-3 px-3 align-top">
+          <a href="${escapeHTML(k.url)}" target="_blank" rel="noopener" class="text-brand-700 hover:underline break-all">${escapeHTML(k.url)}</a>
+        </td>
+        <td class="py-3 px-3 align-top">
+          <select onchange="updateSEM('${k.id}', 'status', this.value)" class="px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs bg-white font-medium">
+            <option value="pending" ${k.status === 'pending' ? 'selected' : ''}>● 待確認</option>
+            <option value="discussing" ${k.status === 'discussing' ? 'selected' : ''}>✎ 需調整暫緩</option>
+            <option value="approved" ${k.status === 'approved' ? 'selected' : ''}>✓ 同意上稿</option>
+          </select>
+        </td>
+        <td class="py-3 px-3 align-top">
+          <input type="text" value="${escapeHTML(k.note)}" onchange="updateSEM('${k.id}', 'note', this.value)" placeholder="填寫文案或網址調整意見" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 text-xs bg-white" />
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function updateSEM(id, field, val) {
+  const kw = appState.semKeywords.find(x => x.id === id);
+  if (!kw) return;
+  kw[field] = val;
+  saveLocalState(`更新關鍵字「${kw.keyword}」(${field})`);
+  renderSEM();
+  showToast(`已更新關鍵字「${kw.keyword}」`);
+}
+
+function batchApproveSEM() {
+  const gFilter = document.getElementById('filter-sem-group').value;
+  appState.semKeywords.forEach(k => {
+    if (gFilter === 'all' || k.group === gFilter) k.status = 'approved';
+  });
+  saveLocalState(`批次核准 SEM 關鍵字（${gFilter === 'all' ? '全部 18 組' : gFilter}）`);
+  renderSEM();
+  showToast('已批次標記為「同意上稿」');
+}
+
+// ---------- 5. 重點資料區 ----------
+function renderHub() {
+  const resGrid = document.getElementById('resource-links-grid');
+  resGrid.innerHTML = appState.resources.map(r => `
+    <div class="p-4 rounded-xl bg-brand-50/60 border border-brand-200 flex flex-col justify-between gap-3">
+      <div>
+        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-white text-brand-800 border border-brand-200">${escapeHTML(r.category)}</span>
+        <h4 class="font-bold text-sm text-stone-900 mt-2">${escapeHTML(r.title)}</h4>
+        <p class="text-[11px] text-stone-500 mt-0.5">${escapeHTML(r.subtitle)}</p>
+      </div>
+      ${r.url
+        ? `<a href="${escapeHTML(r.url)}" target="_blank" rel="noopener" class="inline-flex items-center justify-center py-1.5 px-3 rounded-lg bg-stone-900 text-white text-xs font-medium hover:bg-brand-800 transition">開啟雲端原檔 &nearr;</a>`
+        : `<span class="text-[11px] text-stone-400 bg-white/80 px-2.5 py-1.5 rounded-lg border border-stone-200 text-center">請於後台貼入雲端共用連結</span>`
+      }
+    </div>
+  `).join('');
+
+  const authGrid = document.getElementById('auth-docs-grid');
+  authGrid.innerHTML = appState.authDocs.map(a => `
+    <div class="p-4 rounded-xl border ${a.status === 'approved' ? 'border-emerald-300 bg-emerald-50/20' : 'border-stone-200 bg-stone-50/60'} flex flex-col justify-between space-y-3">
+      <div>
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <h4 class="font-bold text-sm text-stone-900">${escapeHTML(a.platform)}</h4>
+          ${statusPillHTML(a.status)}
+        </div>
+        <p class="text-xs text-stone-600 leading-relaxed">${escapeHTML(a.desc)}</p>
+        <div class="mt-2 text-[11px] text-brand-900 bg-brand-50 p-2 rounded-lg border border-brand-100"><strong>核對重點：</strong>${escapeHTML(a.checklist)}</div>
+      </div>
+      <div class="space-y-2 pt-2 border-t border-stone-200/70 text-xs">
+        <input type="text" value="${escapeHTML(a.note)}" onchange="updateAuthDoc('${a.id}', 'note', this.value)" placeholder="填寫帳號 ID 或辦理進度備註..." class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs" />
+        <select onchange="updateAuthDoc('${a.id}', 'status', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs font-medium">
+          <option value="pending" ${a.status === 'pending' ? 'selected' : ''}>● 待辦理／待提供</option>
+          <option value="discussing" ${a.status === 'discussing' ? 'selected' : ''}>✎ 申請審核進行中</option>
+          <option value="approved" ${a.status === 'approved' ? 'selected' : ''}>✓ 已完成授權／開戶</option>
+        </select>
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('master-media-tbody').innerHTML = MASTER_MEDIA_SUMMARY.map(m => `
+    <tr class="hover:bg-stone-50">
+      <td class="py-2.5 px-3 font-bold text-stone-900 whitespace-nowrap">${m.name}</td>
+      <td class="py-2.5 px-3 text-stone-700">${m.role}</td>
+      <td class="py-2.5 px-3 text-right font-mono font-semibold text-stone-900">${m.budget}</td>
+      <td class="py-2.5 px-3 text-right font-mono text-brand-800">${m.share}</td>
+      <td class="py-2.5 px-3 text-stone-600 whitespace-nowrap">${m.period}</td>
+      <td class="py-2.5 px-3 text-stone-600">${m.note}</td>
+    </tr>
+  `).join('');
+
+  document.getElementById('master-monthly-tbody').innerHTML = MASTER_MONTHLY_ROWS.map((row, idx) => {
+    const isTotal = idx === MASTER_MONTHLY_ROWS.length - 1;
+    const isMetaRow = idx < 2;
+    return `
+      <tr class="${isTotal ? 'bg-brand-100/70 font-bold text-stone-900' : (isMetaRow ? 'bg-stone-50 text-stone-600' : 'hover:bg-stone-50')}">
+        ${row.map((cell, cIdx) => `
+          <td class="py-2 px-2.5 whitespace-nowrap ${cIdx === 0 ? 'sticky left-0 font-semibold ' + (isTotal ? 'bg-brand-100' : (isMetaRow ? 'bg-stone-100' : 'bg-white')) : 'font-mono'}">${cell}</td>
+        `).join('')}
+      </tr>
+    `;
+  }).join('');
+}
+
+function updateAuthDoc(id, field, val) {
+  const doc = appState.authDocs.find(x => x.id === id);
+  if (!doc) return;
+  doc[field] = val;
+  saveLocalState(`更新媒體開戶授權「${doc.platform}」`);
+  renderHub();
+  showToast('已更新授權申請進度');
+}
+
+// ---------- Quick Reference Modal ----------
+function openRefTopic(topic) {
+  const modal = document.getElementById('ref-modal');
+  const title = document.getElementById('ref-modal-title');
+  const body = document.getElementById('ref-modal-body');
+
+  if (topic === 'auth') {
+    title.textContent = '媒體授權與帳號開立申請說明（META / LINE LAP / Google）';
+    body.innerHTML = `
+      <p>為確保 <strong>2026/12/18</strong> 首波品牌廣告準時上線，需請客戶協助完成三大平台授權：</p>
+      <div class="space-y-2.5">
+        <div class="p-3.5 rounded-xl bg-stone-50 border border-stone-200"><strong>1. LINE LAP 廣告帳號：</strong>LINE 投放必須綁定一個官方帳號（LINE OA）。若屏仕建設已有既有 OA，請提供 `@帳號ID` 由我們發送廣告帳號關聯邀請；若尚無或希望與日常客服分開，可授權由傑思代為申請「純廣告投放專用 OA」。</div>
+        <div class="p-3.5 rounded-xl bg-stone-50 border border-stone-200"><strong>2. META (FB/IG) 廣告授權：</strong>請協助將粉專與 IG 帳號授權予代理商企業管理平台（BM），以便設定廣告主身分驗證與雙版位投遞。</div>
+        <div class="p-3.5 rounded-xl bg-stone-50 border border-stone-200"><strong>3. Google 廣告主身分驗證：</strong>Google 規定建商與房地產相關廣告主須提交公司設立登記文件完成「商業營運／廣告主驗證」，通過後 PMAX 與搜尋廣告方可正常顯示「屏仕建設」商家名稱與商標。</div>
+      </div>
+    `;
+  } else if (topic === 'tracking') {
+    title.textContent = '候選導流網址與分階段埋碼追蹤邏輯';
+    body.innerHTML = `
+      <div class="p-3.5 rounded-xl bg-brand-50 border border-brand-200 space-y-1.5">
+        <div><strong>目前候選官網：</strong><a href="https://p-scape.com.tw/" target="_blank" class="text-brand-800 underline">https://p-scape.com.tw/</a></div>
+        <div><strong>目前候選冉光頁：</strong><a href="https://p-scape.elkleung.dev/pin-luce/" target="_blank" class="text-brand-800 underline">https://p-scape.elkleung.dev/pin-luce/</a>（測試網域，需確認是否改為正式網域後上線）</div>
+      </div>
+      <div class="space-y-2">
+        <h4 class="font-bold text-stone-900">為什麼分「前期導流」與「後續留單」兩階段埋碼？</h4>
+        <p>• <strong>前期（2026/12–2027/2月中）：</strong>目前屬於純品牌聲量與理念溝通期，網站尚未開放賞屋預約表單，因此會先埋設 GA4 / GTM / Google Ads 基礎碼觀察「到站率與有效內容互動」，<strong>不會把一般頁面瀏覽誤算為留單名單</strong>。</p>
+        <p>• <strong>後續（展覽／賞屋留單頁上線後）：</strong>待報名或預約表單完成，技術窗口協助埋設「表單成功送出（Lead）」事件並完成跨網域測試後，廣告系統即會切換為「名單轉換優化」。</p>
+      </div>
+    `;
+  } else if (topic === 'budget') {
+    title.textContent = '前期 500 萬媒體配置與 GQ 人物誌重點說明';
+    body.innerHTML = `
+      <div class="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-1">
+        <div><strong>專案總預算：</strong>NT$ 5,000,000（媒體淨額 NT$ 4,166,667 ＋ 服務費 20% NT$ 833,333）</div>
+        <div><strong>執行期間：</strong>2026 年 12 月 – 2027 年 10 月（共 11 個月）</div>
+        <div><strong>首季每月媒體淨額：</strong>12月 $129,667 ｜ 1月 $450,000（含 GQ 33萬 + META 7萬 + SEM 3萬 + PMAX 2萬）｜ 2月 $144,000 ｜ 3月展覽重點期 $850,000</div>
+      </div>
+      <div class="p-3.5 rounded-xl bg-brand-50 border border-brand-200 space-y-1.5">
+        <div class="font-bold text-brand-900">GQ 人物誌單檔（NT$ 330,000）執行重點：</div>
+        <p>採用「GQ 動態廣編 Plus」，結合 Condé Nast 編輯採訪、FB Boosting 與原生曝光，以「兩代經營者建築選擇與品牌傳承」建立高質感信任。<strong>2/22 上線檔期已預訂</strong>，請優先於 1/14、1/18、1/20 擇一拍攝日，並於 1/4 提供背景資料。</p>
+      </div>
+    `;
+  } else {
+    title.textContent = '各媒體素材尺寸、PMAX 影片需求與內容合規提醒';
+    body.innerHTML = `
+      <ul class="list-disc pl-5 space-y-2">
+        <li><strong>META／IG：</strong>1080×1080（主）、1080×1350（延伸），JPG/PNG。</li>
+        <li><strong>LINE LAP：</strong>1080×1080、1200×628、600×400，檔案＜5MB（1月停投，12月與2月投放）。</li>
+        <li><strong>Google PMAX 必備資產：</strong>除橫式 1200×628 與方形 1200×1200 圖片外，<strong>必須提供方形 Logo (1200×1200) 及 10 秒以上影片（建議橫式 1920×1080 / 直式 1080×1920）</strong>。</li>
+        <li><strong>文案與視覺合規注意：</strong>2 月中旬前僅做品牌溝通；第 4 組「逢甲書香」需核實「學區」字樣；第 5 組「五大獎項」需核實標章授權；第 6 組「藝術合作」圖內「走進冉光／感受入境」須改為品牌美學語句後再完稿上刊。</li>
+      </ul>
+    `;
+  }
+  modal.classList.remove('hidden');
+}
+
+function closeRefModal() { document.getElementById('ref-modal').classList.add('hidden'); }
+function openImgModal(title, src) {
+  document.getElementById('img-modal-title').textContent = title;
+  document.getElementById('img-modal-src').src = src;
+  document.getElementById('img-modal').classList.remove('hidden');
+}
+function closeImgModal() { document.getElementById('img-modal').classList.add('hidden'); }
+
+// ---------- 6. 後台管理 CMS ----------
+function renderAdminPanel() {
+  document.getElementById('admin-gas-url').value = getGasUrl();
+  document.getElementById('admin-project-title').value = appState.settings.projectTitle;
+  document.getElementById('admin-front-pwd').value = appState.settings.frontPassword;
+  document.getElementById('admin-back-pwd').value = appState.settings.adminPassword;
+
+  document.getElementById('admin-links-editor').innerHTML = appState.resources.map(r => `
+    <div class="p-3 rounded-xl border border-stone-200 bg-stone-50/70 grid grid-cols-1 md:grid-cols-12 gap-2 items-center" data-resrow="${r.id}">
+      <input type="text" value="${escapeHTML(r.category)}" placeholder="分類" class="res-edit-cat md:col-span-2 px-2.5 py-1.5 text-xs rounded-lg border border-stone-300 bg-white" />
+      <input type="text" value="${escapeHTML(r.title)}" placeholder="主標題" class="res-edit-title md:col-span-3 px-2.5 py-1.5 text-xs rounded-lg border border-stone-300 bg-white font-semibold" />
+      <input type="text" value="${escapeHTML(r.subtitle)}" placeholder="副標題" class="res-edit-sub md:col-span-3 px-2.5 py-1.5 text-xs rounded-lg border border-stone-300 bg-white" />
+      <input type="url" value="${escapeHTML(r.url)}" placeholder="雲端共用連結 https://..." class="res-edit-url md:col-span-3 px-2.5 py-1.5 text-xs rounded-lg border border-stone-300 bg-white" />
+      <button onclick="deleteResourceLinkItem('${r.id}')" class="md:col-span-1 py-1.5 px-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs">刪除</button>
+    </div>
+  `).join('');
+
+  const cSel = document.getElementById('admin-creative-select');
+  cSel.innerHTML = appState.creatives.map(c => `<option value="${c.id}">${escapeHTML(c.code)} ${escapeHTML(c.title)}</option>`).join('');
+  populateCreativeVersionSelect();
+
+  document.getElementById('audit-log-box').innerHTML = appState.logs.map(l => `
+    <div class="py-2 flex items-center justify-between gap-4">
+      <span><strong class="text-stone-800">${escapeHTML(l.user)}</strong>：${escapeHTML(l.action)}</span>
+      <span class="font-mono text-stone-400 whitespace-nowrap">${escapeHTML(l.time)}</span>
+    </div>
+  `).join('');
+}
+
+function populateCreativeVersionSelect() {
+  const crId = document.getElementById('admin-creative-select').value;
+  const cr = appState.creatives.find(c => c.id === crId);
+  const vSel = document.getElementById('admin-version-select');
+  if (!cr) return;
+  vSel.innerHTML = cr.versions.map(v => `<option value="${v.id}">${escapeHTML(v.name)}</option>`).join('');
+  const firstV = cr.versions[0];
+  document.getElementById('admin-version-img-url').value = firstV ? (firstV.imgUrl || '') : '';
+  vSel.onchange = () => {
+    const cur = cr.versions.find(x => x.id === vSel.value);
+    document.getElementById('admin-version-img-url').value = cur ? (cur.imgUrl || '') : '';
+  };
+}
+
+function saveCreativeImageUrl() {
+  const crId = document.getElementById('admin-creative-select').value;
+  const vId = document.getElementById('admin-version-select').value;
+  const url = document.getElementById('admin-version-img-url').value.trim();
+  const cr = appState.creatives.find(c => c.id === crId);
+  if (!cr) return;
+  const v = cr.versions.find(x => x.id === vId);
+  if (!v) return;
+  v.imgUrl = url;
+  saveLocalState(`後台更新素材預覽圖「${cr.title} - ${v.name}」`);
+  renderCreatives();
+  showToast('已更新素材版本預覽圖！');
+}
+
+async function saveAdminGasConfig(pushNow) {
+  const url = document.getElementById('admin-gas-url').value.trim();
+  localStorage.setItem(GAS_URL_KEY, url);
+  if (pushNow && url) {
+    await syncWithCloud(true);
+  } else {
+    showToast('已儲存 GAS 連線網址');
+  }
+}
+
+function saveBasicSettings() {
+  appState.settings.projectTitle = document.getElementById('admin-project-title').value.trim() || appState.settings.projectTitle;
+  appState.settings.frontPassword = document.getElementById('admin-front-pwd').value.trim() || 'jsadways888';
+  appState.settings.adminPassword = document.getElementById('admin-back-pwd').value.trim() || 'admin888';
+  saveLocalState('後台更新專案標題與通行密碼設定');
+  renderAll();
+  showToast('已更新專案與密碼設定（若已串接 GAS 請點右上角同步）');
+}
+
+function addResourceLinkItem() {
+  const category = document.getElementById('new-res-cat').value.trim() || '專案雲端檔';
+  const title = document.getElementById('new-res-title').value.trim();
+  const subtitle = document.getElementById('new-res-sub').value.trim() || '雲端共用檔案';
+  const url = document.getElementById('new-res-url').value.trim();
+  if (!title || !url) { showToast('請填寫檔案主標題與 Google 雲端共用網址', true); return; }
+  appState.resources.push({ id: 'res_' + Date.now(), title, subtitle, category, url });
+  document.getElementById('new-res-cat').value = '';
+  document.getElementById('new-res-title').value = '';
+  document.getElementById('new-res-sub').value = '';
+  document.getElementById('new-res-url').value = '';
+  saveLocalState(`後台新增雲端檔案連結「${title}」`);
+  renderHub();
+  renderAdminPanel();
+  syncWithCloud(false);
+  showToast(`已新增雲端檔案：${title}`);
+}
+
+function deleteResourceLinkItem(id) {
+  if (!confirm('確定要從重點資料區移除此雲端連結嗎？')) return;
+  appState.resources = appState.resources.filter(r => r.id !== id);
+  saveLocalState('後台移除一筆雲端檔案連結');
+  renderHub();
+  renderAdminPanel();
+  syncWithCloud(false);
+  showToast('已移除該筆雲端連結');
+}
+
+function saveResourceLinks() {
+  document.querySelectorAll('[data-resrow]').forEach(row => {
+    const id = row.getAttribute('data-resrow');
+    const item = appState.resources.find(r => r.id === id);
+    if (item) {
+      item.category = row.querySelector('.res-edit-cat').value.trim() || '專案檔案';
+      item.title = row.querySelector('.res-edit-title').value.trim() || item.title;
+      item.subtitle = row.querySelector('.res-edit-sub').value.trim();
+      item.url = row.querySelector('.res-edit-url').value.trim();
+    }
+  });
+  saveLocalState('後台更新雲端表單與資料夾連結清單');
+  renderHub();
+  syncWithCloud(false);
+  showToast('已儲存雲端檔案連結（若已接 GAS 已自動同步）！');
+}
+
+function addConfirmationItem() {
+  const title = document.getElementById('new-conf-title').value.trim();
+  const ask = document.getElementById('new-conf-desc').value.trim();
+  const recommend = document.getElementById('new-conf-rec').value.trim();
+  const attachUrl = document.getElementById('new-conf-link').value.trim();
+  if (!title || !ask) { showToast('請填寫項目名稱與確認說明', true); return; }
+  const nextId = appState.confirmations.reduce((m, c) => Math.max(m, c.id), 0) + 1;
+  appState.confirmations.push({ id: nextId, title, ask, recommend: recommend || '依專案排程滾動調整', attachUrl, reply: '', contactDate: '', status: 'pending', refTopic: 'specs' });
+  document.getElementById('new-conf-title').value = '';
+  document.getElementById('new-conf-desc').value = '';
+  document.getElementById('new-conf-rec').value = '';
+  document.getElementById('new-conf-link').value = '';
+  saveLocalState(`後台新增待確認事項 #${nextId}「${title}」`);
+  renderConfirmations();
+  syncWithCloud(false);
+  showToast('已新增待確認項目');
+}
+
+function addSEMItem() {
+  const group = document.getElementById('new-sem-group').value.trim() || '冉光品牌與理念';
+  const keyword = document.getElementById('new-sem-kw').value.trim();
+  const match = document.getElementById('new-sem-match').value;
+  const h1 = document.getElementById('new-sem-h1').value.trim();
+  const h2 = document.getElementById('new-sem-h2').value.trim();
+  const url = document.getElementById('new-sem-url').value.trim() || 'https://p-scape.com.tw/';
+  const desc = document.getElementById('new-sem-desc').value.trim();
+  if (!keyword || !h1) { showToast('請至少填寫關鍵字與標題 1', true); return; }
+  appState.semKeywords.push({
+    id: 'kw_' + Date.now(), group, keyword, match, h1, h2: h2 || '認識品牌建築理念',
+    desc: desc || '認識屏仕建設與冉光的建築生活美學。', url, path: '品牌 / 理念', intent: '後台新增字詞', priority: 'medium', status: 'pending', note: ''
+  });
+  document.getElementById('new-sem-kw').value = '';
+  saveLocalState(`後台新增 SEM 關鍵字「${keyword}」`);
+  renderSEM();
+  showToast(`已新增關鍵字：${keyword}`);
+}
+
+function exportStateJSON() {
+  const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `屏仕建設_冉光核對進度備份_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+
+function importStateJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (parsed && parsed.confirmations) {
+        appState = parsed;
+        saveLocalState('由後台匯入 JSON 備份檔');
+        renderAll();
+        showToast('已成功匯入專案資料！');
+      }
+    } catch (err) {
+      showToast('JSON 檔案格式不正確', true);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function resetToDefaultData() {
+  if (!confirm('確定要重置所有核對狀態，恢復為初始預設資料嗎？')) return;
+  appState = getInitialState();
+  saveLocalState('重置為系統初始預設資料');
+  renderAll();
+  showToast('已恢復為初始預設資料');
+}
+
+function escapeHTML(str) {
+  return String(str ?? '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+}
+
+// Boot
+window.addEventListener('DOMContentLoaded', async () => {
+  if (getGasUrl()) {
+    document.getElementById('gas-login-hint').classList.remove('hidden');
+    await pullFromCloud(true);
+  }
+  if (isFrontAuthed) {
+    enterApp();
+  }
+});
+</script>
+</body>
+</html>
