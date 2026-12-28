@@ -53,10 +53,15 @@ function chunks_(text){if(text.length>V3_MAX)throw Error('資料過大，請先�
 function ensureRows_(s,n){if(n>s.getMaxRows())s.insertRowsAfter(s.getMaxRows(),n-s.getMaxRows())}
 function validState_(s){if(!s||typeof s!=='object'||!s.settings||!Array.isArray(s.tabs)||!Array.isArray(s.schedules)||!Array.isArray(s.keywordVersions)||!Array.isArray(s.gqTimeline))throw Error('資料格式不符');delete s.settings.adminPassword;delete s.settings.frontPassword;return s}
 function visibleTab_(s,id){return !!s.tabs.find(t=>t.id===id&&t.visible&&!t.deleted)}
+function legacyArt_(r){return ['sch9','sch10','sch11','sch12'].includes(String(r.id))&&/第二波.*藝術生活/.test(String(r.stage||''))||/第二波\s*[｜|]\s*藝術生活/.test(String(r.stage||''))}
+function publicReviewAllowed_(a){return ['review','ideaReview','allocationBatch'].includes(a)&&prop_().getProperty('PUBLIC_READ')==='yes'}
+function appendReviewLog_(s,actor,action){s.logs=s.logs||[];s.logs.unshift({time:new Date().toISOString(),user:actor,action:action});s.logs=s.logs.slice(0,100)}
+function rateReview_(){const c=CacheService.getScriptCache(),key='public-review:'+Math.floor(Date.now()/60000),n=Number(c.get(key)||0);if(n>=40)throw Error('核對提交過於頻繁，請稍候一分鐘再試。');c.put(key,String(n+1),75)}
 function clientView_(s){
  let v=JSON.parse(JSON.stringify(s));v.tabs=v.tabs.filter(t=>t.visible&&!t.deleted);
  delete v.history;delete v.histories;delete v.archive;delete v.logs;
  v.logs=[];v.histories=[];v.archive={};v.history={};
+ v.schedules=(v.schedules||[]).filter(r=>!legacyArt_(r));v.keywordVersions=(v.keywordVersions||[]).filter(v=>v.id!=='kwv1');if(v.keywordSelected==='kwv1')v.keywordSelected=v.keywordVersions[0]?.id||'';
  for(const [tab,cols] of [['overview',['confirmations','authDocs']],['schedule',['schedules','gqTimeline','gqRequirements','gqDeliverables','ideas']],['creative',['creatives']],['sem',['keywordVersions']],['hub',['resources']]])if(!visibleTab_(s,tab))for(const c of cols)v[c]=[];
  const allowedDocs=new Set();if(visibleTab_(s,'schedule'))for(const d of s.documents||[])if(d.id==='doc-idea'||d.id.startsWith('doc-gq'))allowedDocs.add(d.id);if(visibleTab_(s,'sem'))allowedDocs.add('doc-key');if(!visibleTab_(s,'hub'))v.documents=(v.documents||[]).filter(x=>allowedDocs.has(x.id));
  v.blocks=Object.fromEntries(Object.entries(v.blocks||{}).filter(([k])=>visibleTab_(s,k)).map(([k,a])=>[k,a.filter(b=>!b.deleted).map(stripHistory_)]));
@@ -87,31 +92,43 @@ function mergeLegacy_(n){
  n.logs=(old.logs||[]).concat(n.logs||[]).slice(0,100);
  return n;
 }
-function review_(s,p){
+function review_(s,p,role){
  const allowed={confirmations:['overview',['status','reply','contactDate']],authDocs:['overview',['status','note']],schedules:['schedule',['status','note']],gqTimeline:['schedule',['status','note']],gqRequirements:['schedule',['status','note']],gqDeliverables:['schedule',['status','note']],creatives:['creative',['status','feedback']]};
  let c=p.collection,rows,tab,keys;
- if(String(c).startsWith('kw:')){tab='sem';keys=['status','note'];rows=(s.keywordVersions||[]).find(v=>v.id===c.slice(3))?.rows}
+ if(String(c).startsWith('kw:')){if(role!=='admin'&&c==='kw:kwv1')throw Error('舊版資料已隱藏');tab='sem';keys=['status','note'];rows=(s.keywordVersions||[]).find(v=>v.id===c.slice(3))?.rows}
  else{const meta=allowed[c];if(!meta)throw Error('不可修改該欄位');[tab,keys]=meta;rows=s[c]}
  if(!visibleTab_(s,tab)||!keys.includes(p.key)||!Array.isArray(rows))throw Error('不可修改該欄位');
- const r=rows.find(x=>String(x.id)===String(p.id));if(!r)throw Error('無此項目');
+ const r=rows.find(x=>String(x.id)===String(p.id));if(!r||role!=='admin'&&c==='schedules'&&legacyArt_(r))throw Error('無此項目或已隱藏');
  if(p.key==='status'&&!['pending','discussing','approved'].includes(p.value))throw Error('狀態不符');
  if(typeof p.value!=='string'||p.value.length>3000)throw Error('回覆過長');
- r[p.key]=p.value;
+ const changed=r[p.key]!==p.value;r[p.key]=p.value;return changed;
 }
-function doGet(){return output_({ok:true,service:'PIN LUCE V3',version:3,message:'請經 POST 登入或讀取。'})}
+
+function allocationBatch_(s,p){
+ if(!visibleTab_(s,'schedule')||!Array.isArray(p.changes)||!p.changes.length||p.changes.length>Math.min(60,(s.ideas||[]).length*3))throw Error('素材配置格式不符');
+ const seen=new Set(),patch=[];
+ for(const item of p.changes){if(!item||typeof item.id!=='string'||!['META','LINE','PMAX'].includes(item.media)||!Array.isArray(item.waves)||item.waves.length>2||item.waves.some(w=>!['w1','w2'].includes(w))||new Set(item.waves).size!==item.waves.length)throw Error('無效素材配置');const k=item.id+'|'+item.media;if(seen.has(k))throw Error('重複素材配置');seen.add(k);const i=(s.ideas||[]).find(x=>String(x.id)===item.id);if(!i)throw Error('無此素材');patch.push([i,item.media,['w1','w2'].filter(w=>item.waves.includes(w))])}
+ let changed=false;for(const [i,m,w] of patch){i.allocations=i.allocations||{};if(JSON.stringify(i.allocations[m])!==JSON.stringify(w)){changed=true;i.allocations[m]=w}}
+ return changed;
+}
+
+function doGet(){return output_({ok:true,service:'PIN LUCE V3',version:35,message:'免登入核對；管理員修改需驗證。'})}
 function doPost(e){try{
  const raw=e&&e.postData&&e.postData.contents||'{}';if(raw.length>V3_MAX)throw Error('資料過大');const p=JSON.parse(raw),role=role_(p.token);
  if(p.action==='login')return output_(login_(p));
  if(p.action==='getState'){if(!role&&prop_().getProperty('PUBLIC_READ')!=='yes')throw Error('請輸入客戶通行碼。');let v=readV3_();return output_({ok:true,revision:v.revision,state:v.state?(role==='admin'?v.state:clientView_(v.state)):null});}
- if(!role)throw Error('請先登入；登入已過期請重新登入。');
+ if(!role&&!publicReviewAllowed_(p.action))throw Error('管理員權限不足或不支援操作。');
+ if(role!=='admin'&&raw.length>32768)throw Error('核對資料過長');
  const lock=LockService.getScriptLock();lock.waitLock(20000);
  try {
   const v=readV3_();if(Number(p.revision)!==v.revision)throw Error('資料已由其他人更新，請重新載入後再操作。');
-  let state=v.state;
+  let state=v.state,changed=true;
   if(p.action==='adminSave'){if(role!=='admin')throw Error('管理員權限不足');state=validState_(p.state);if(!state)throw Error('缺少資料');if(!v.state)state=mergeLegacy_(state);}
-  else if(p.action==='review'){if(!state)throw Error('尚未初始化');review_(state,p);}
-  else if(p.action==='ideaReview'){if(!state||!visibleTab_(state,'schedule'))throw Error('不可修改');const i=state.ideas.find(x=>x.id===p.id);if(!i||!['META','LINE','PMAX'].includes(p.media)||!['status','note'].includes(p.key))throw Error('不支援');if(typeof p.value!=='string'||p.value.length>3000||p.key==='status'&&!['pending','discussing','approved'].includes(p.value))throw Error('無效輸入');i.reviews[p.media][p.key]=p.value;}
+  else if(p.action==='review'){if(!state)throw Error('尚未初始化');changed=review_(state,p,role);}
+  else if(p.action==='ideaReview'){if(!state||!visibleTab_(state,'schedule'))throw Error('不可修改');const i=state.ideas.find(x=>x.id===p.id);if(!i||!['META','LINE','PMAX'].includes(p.media)||!['status','note'].includes(p.key))throw Error('不支援');if(typeof p.value!=='string'||p.value.length>3000||p.key==='status'&&!['pending','discussing','approved'].includes(p.value))throw Error('無效輸入');i.reviews=i.reviews||{};i.reviews[p.media]=i.reviews[p.media]||{status:'pending',note:''};changed=i.reviews[p.media][p.key]!==p.value;i.reviews[p.media][p.key]=p.value;}
+  else if(p.action==='allocationBatch'){if(!state)throw Error('尚未初始化');changed=allocationBatch_(state,p);}
   else throw Error('不支援此操作');
+  if(p.action!=='adminSave'){if(!changed)return output_({ok:true,revision:v.revision});if(role!=='admin')rateReview_();appendReviewLog_(state,role==='admin'?'管理者':'訪客（免登入）',p.action==='allocationBatch'?'提交全部 IDEA 素材配置':p.action==='ideaReview'?'核對 IDEA '+String(p.id)+' '+String(p.media):'核對 '+String(p.collection)+' '+String(p.id));}
   storeV3_(state,v.revision+1,v);
   return output_({ok:true,revision:v.revision+1});
  }finally{lock.releaseLock()}
